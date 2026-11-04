@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: 'Playfair Display Variable', serif;
+    --font-sans: 'Plus Jakarta Sans Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: #FAF8F5;
+    --foreground: #142D21;
+    --card: #FFFFFF;
+    --card-foreground: #142D21;
+    --popover: #FFFFFF;
+    --popover-foreground: #142D21;
+    --primary: #14452F;
+    --primary-foreground: #FAF8F5;
+    --secondary: #F2FBF5;
+    --secondary-foreground: #142D21;
+    --muted: #F0F2EF;
+    --muted-foreground: #4B6B5B;
+    --accent: #F2FBF5;
+    --accent-foreground: #14452F;
+    --destructive: #D32F2F;
+    --border: #E0EBE4;
+    --input: #E0EBE4;
+    --ring: #2E7D32;
+    --chart-1: #14452F;
+    --chart-2: #2E7D32;
+    --chart-3: #D48806;
+    --chart-4: #D32F2F;
+    --chart-5: #4B6B5B;
+    --radius: 0.625rem;
+    --sidebar: #0F3524;
+    --sidebar-foreground: #FAF8F5;
+    --sidebar-primary: #D32F2F;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #0A2418;
+    --sidebar-accent-foreground: #FAF8F5;
+    --sidebar-border: #0A2418;
+    --sidebar-ring: #2E7D32;
+}
+
+.dark {
+    --background: #0A2418;
+    --foreground: #FAF8F5;
+    --card: #0F3524;
+    --card-foreground: #FAF8F5;
+    --popover: #0F3524;
+    --popover-foreground: #FAF8F5;
+    --primary: #2E7D32;
+    --primary-foreground: #FAF8F5;
+    --secondary: #0A2418;
+    --secondary-foreground: #FAF8F5;
+    --muted: #0F3524;
+    --muted-foreground: #9BB8A9;
+    --accent: #0F3524;
+    --accent-foreground: #FAF8F5;
+    --destructive: #D32F2F;
+    --border: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.15);
+    --ring: #2E7D32;
+    --chart-1: #2E7D32;
+    --chart-2: #D48806;
+    --chart-3: #FAF8F5;
+    --chart-4: #D32F2F;
+    --chart-5: #9BB8A9;
+    --sidebar: #0F3524;
+    --sidebar-foreground: #FAF8F5;
+    --sidebar-primary: #D32F2F;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #0A2418;
+    --sidebar-accent-foreground: #FAF8F5;
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-ring: #2E7D32;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+
+@layer components {
+  .card-b { @apply bg-white rounded-3xl border border-[#E0EBE4] p-6 shadow-sm; }
+  .btn-red { @apply inline-flex items-center justify-center gap-2 bg-[#D32F2F] hover:bg-[#B62525] text-white font-bold rounded-xl px-5 py-3 text-sm cursor-pointer transition; }
+  .btn-green { @apply inline-flex items-center justify-center gap-2 bg-[#2E7D32] hover:bg-[#256628] text-white font-bold rounded-xl px-5 py-3 text-sm cursor-pointer transition; }
+  .btn-dark { @apply inline-flex items-center justify-center gap-2 bg-[#14452F] hover:bg-[#0F3524] text-white font-bold rounded-xl px-5 py-3 text-sm cursor-pointer transition; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-2 border border-[#E0EBE4] bg-white hover:bg-[#F2FBF5] text-[#142D21] font-semibold rounded-xl px-5 py-3 text-sm cursor-pointer transition; }
+  .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+  .input-b { @apply w-full bg-[#FAF8F5] border border-[#E0EBE4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#14452F] transition; }
+  .label-b { @apply text-xs font-bold text-[#4B6B5B] block mb-1.5; }
+  .pill { @apply px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition whitespace-nowrap; }
+  .pill-on { @apply bg-[#14452F] text-white shadow-sm; }
+  .pill-off { @apply bg-white border border-[#E0EBE4] text-[#4B6B5B] hover:bg-[#F2FBF5]; }
+  .overline-b { @apply text-[#D32F2F] text-xs font-extrabold uppercase tracking-widest; }
+  .h-serif { @apply font-heading font-bold text-[#14452F]; }
+  .th-b { @apply text-left text-[11px] font-extrabold uppercase tracking-wider text-[#4B6B5B] px-4 py-3; }
+  .td-b { @apply px-4 py-3 text-sm text-[#142D21] align-middle; }
+  .badge-red { @apply bg-[#D32F2F] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider; }
+  .badge-green { @apply bg-[#14452F] text-white text-[10px] font-bold px-2.5 py-1 rounded-full; }
+  .warn-box { @apply bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-xs p-3 rounded-xl leading-relaxed; }
+  .info-box { @apply bg-[#F2FBF5] border border-[#CDE8D8] text-[#14452F] text-xs p-3 rounded-xl leading-relaxed; }
+}
