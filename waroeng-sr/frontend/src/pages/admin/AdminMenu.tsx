@@ -11,17 +11,25 @@ export default function AdminMenu() {
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [open, setOpen] = useState(false);
 
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>, msg: string) => {
+    if (busy) return false;
+    setBusy(true);
+    const r = await action();
+    setBusy(false);
+    if (r.ok) toast.success(msg); else toast.error(r.error);
+    return r.ok;
+  };
+
   const openForm = (m?: MenuItem) => { setEditing(m ? { ...m } : { ...empty(), category: categories.find((c) => c.active)?.name ?? '' }); setOpen(true); };
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
     if (!editing.name.trim() || editing.price <= 0) { toast.error('Isi nama dan harga menu.'); return; }
     if (menu.some((m) => m.id !== editing.id && m.name.trim().toLowerCase() === editing.name.trim().toLowerCase())) { toast.error('Nama menu sudah ada.'); return; }
     const old = menu.find((m) => m.id === editing.id);
     // Saat nama diganti, foto lama tetap dipakai
     const photo = editing.photo?.trim() || (old && old.name !== editing.name ? menuPhoto(old) : undefined);
-    upsertMenu({ ...editing, name: editing.name.trim(), photo });
-    toast.success('Menu tersimpan');
-    setOpen(false);
+    if (await run(() => upsertMenu({ ...editing, name: editing.name.trim(), photo }), 'Menu tersimpan')) setOpen(false);
   };
   const toggleRec = (t: RecTime) => {
     if (!editing) return;
@@ -43,14 +51,14 @@ export default function AdminMenu() {
         <p className="font-bold text-[#14452F]">Kategori</p>
         <div className="flex flex-wrap gap-2">
           {categories.map((c) => (
-            <button key={c.id} onClick={() => upsertCategory({ ...c, active: !c.active })} className={`pill ${c.active ? 'pill-on' : 'pill-off line-through'}`} title="Klik untuk aktif/nonaktif">{c.name}</button>
+            <button key={c.id} onClick={() => { void run(() => upsertCategory({ ...c, active: !c.active }), 'Kategori diperbarui'); }} className={`pill ${c.active ? 'pill-on' : 'pill-off line-through'}`} title="Klik untuk aktif/nonaktif">{c.name}</button>
           ))}
         </div>
         <div className="flex gap-2 max-w-md">
           <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Kategori baru" data-testid="input-kategori-baru" className="input-b" />
           <button className="btn-dark btn-sm shrink-0" data-testid="btn-tambah-kategori" onClick={() => {
             if (!newCat.trim() || categories.some((c) => c.name.toLowerCase() === newCat.trim().toLowerCase())) { toast.error('Nama kategori kosong atau sudah ada.'); return; }
-            upsertCategory({ id: Math.random().toString(36).slice(2, 10), name: newCat.trim(), active: true }); setNewCat(''); toast.success('Kategori ditambahkan');
+            void run(() => upsertCategory({ id: '', name: newCat.trim(), active: true }), 'Kategori ditambahkan').then((ok) => { if (ok) setNewCat(''); });
           }}>Tambah</button>
         </div>
       </div>
@@ -70,7 +78,7 @@ export default function AdminMenu() {
                   <td className="td-b">
                     <div className="flex gap-2">
                       <button className="btn-ghost btn-sm" data-testid={`btn-edit-${m.id}`} onClick={() => openForm(m)}><Pencil className="w-3.5 h-3.5" /> Edit</button>
-                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-hapus-${m.id}`} onClick={() => { if (!window.confirm(`Hapus menu ${m.name}?`)) return; deleteMenu(m.id); toast.success('Menu dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-hapus-${m.id}`} onClick={() => { if (!window.confirm(`Hapus menu ${m.name}?`)) return; void run(() => deleteMenu(m.id), 'Menu dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   </td>
                 </tr>
@@ -134,7 +142,7 @@ export default function AdminMenu() {
             )}
             <div className="flex gap-2 justify-end pt-2">
               <button className="btn-ghost" data-testid="btn-menu-batal" onClick={() => setOpen(false)}>Batal</button>
-              <button className="btn-red" data-testid="btn-menu-simpan" onClick={save}>Simpan</button>
+              <button className="btn-red" data-testid="btn-menu-simpan" disabled={busy} onClick={() => { void save(); }}>Simpan</button>
             </div>
           </div>
         </div>

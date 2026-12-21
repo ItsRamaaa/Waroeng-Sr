@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useStore, rp, orderNo, TYPE_LABEL, type PayMethod } from '@/lib/store';
+import { useStore, rp, orderNo, TYPE_LABEL, type Quote } from '@/lib/store';
+import { apiPost } from '@/lib/api';
 import { toast } from 'sonner';
 
 // Bukti bayar QRIS dari website yang menunggu dicek kasir
 function VerifyPanel() {
   const { orders, verifyPayment, rejectPayment } = useStore();
   const list = orders.filter((o) => o.payStatus === 'verifikasi' && o.status !== 'dibatalkan');
-  const done = (r: { ok: boolean; error?: string }, msg: string) => (r.ok ? toast.success(msg) : toast.error(r.error));
+  const done = async (action: Promise<{ ok: boolean; error?: string }>, msg: string) => {
+    const r = await action;
+    if (r.ok) toast.success(msg); else toast.error(r.error);
+  };
   return (
     <div className="card-b space-y-3" data-testid="kasir-verifikasi">
       <p className="font-bold text-[#14452F]">Bukti Bayar QRIS Menunggu Dicek ({list.length})</p>
@@ -21,8 +25,8 @@ function VerifyPanel() {
               <p className="text-[#4B6B5B] truncate">{o.name} · {TYPE_LABEL[o.type]}</p>
               <p>Harus dibayar: <b>{rp(o.total)}</b></p>
               <div className="flex gap-1.5 pt-1">
-                <button className="btn-green btn-sm" data-testid={`kasir-verif-${o.number}`} onClick={() => done(verifyPayment(o.id), 'Pembayaran lunas')}>Sesuai</button>
-                <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`kasir-tolak-${o.number}`} onClick={() => done(rejectPayment(o.id, window.prompt('Alasan menolak bukti:')?.trim() ?? ''), 'Bukti ditolak')}>Tolak</button>
+                <button className="btn-green btn-sm" data-testid={`kasir-verif-${o.number}`} onClick={() => { void done(verifyPayment(o.id), 'Pembayaran lunas'); }}>Sesuai</button>
+                <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`kasir-tolak-${o.number}`} onClick={() => { const t = window.prompt('Alasan menolak bukti:'); if (t !== null) void done(rejectPayment(o.id, t.trim()), 'Bukti ditolak'); }}>Tolak</button>
               </div>
             </div>
           </div>
@@ -33,14 +37,14 @@ function VerifyPanel() {
 }
 
 export default function AdminKasir() {
-  const { menu, placeOrder, quote, categories } = useStore();
+  const { menu, createKasirOrder, quote, categories } = useStore();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('Semua');
   const [type, setType] = useState<'makan-tempat' | 'bawa-pulang'>('makan-tempat');
   const [tableNo, setTableNo] = useState('');
   const [name, setName] = useState('');
-  const [payment, setPayment] = useState<PayMethod>('tunai');
+  const [payment, setPayment] = useState<'tunai' | 'qris'>('tunai');
   const [received, setReceived] = useState('');
   const [sel, setSel] = useState<Record<string, number>>({});
 
@@ -57,18 +61,32 @@ export default function AdminKasir() {
     return { menuId, name: m.name, price: m.price, qty };
   });
   const subtotal = orderItems.reduce((a, i) => a + i.price * i.qty, 0);
-  const { promo, discount, total } = quote(orderItems);
+  // Total dari server; hitungan lokal hanya sementara menunggu jawaban.
+  const cartKey = JSON.stringify(orderItems.map((i) => ({ menuId: i.menuId, qty: i.qty })));
+  const [serverQuote, setServerQuote] = useState<{ key: string; q: Quote } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    apiPost<Quote>('/orders/quote', { items: JSON.parse(cartKey) })
+      .then((q) => { if (alive) setServerQuote({ key: cartKey, q }); })
+      .catch(() => { /* pakai hitungan lokal */ });
+    return () => { alive = false; };
+  }, [cartKey]);
+  const { promo, discount, total } = serverQuote?.key === cartKey ? serverQuote.q : quote(orderItems);
   const kembalian = Math.max(0, Number(received || 0) - total);
 
   const setQty = (id: string, d: number) => setSel((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + d) }));
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     if (orderItems.length === 0) { toast.error('Pilih minimal satu menu.'); return; }
-    const r = placeOrder({
-      type, items: orderItems.map((i) => ({ menuId: i.menuId, qty: i.qty })), payment,
-      name: name.trim() || 'Tamu Kasir', phone: '-', tableNo, source: 'kasir',
+    setBusy(true);
+    const r = await createKasirOrder({
+      type, payment, items: orderItems.map((it) => ({ menuId: it.menuId, qty: it.qty })),
+      name: name.trim(), tableNo: type === 'makan-tempat' ? tableNo.trim() || undefined : undefined,
       cashReceived: payment === 'tunai' ? Number(received || 0) : undefined,
     });
+    setBusy(false);
     if (!r.ok) { toast.error(r.error); return; }
     toast.success(`Pesanan #WSR-${r.data.number} tersimpan & dikirim ke dapur`);
     setSel({}); setReceived(''); setTableNo(''); setName('');
@@ -166,7 +184,7 @@ export default function AdminKasir() {
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button className="btn-red flex-1" data-testid="kasir-simpan" onClick={submit}>Simpan & Kirim ke Dapur</button>
+            <button className="btn-red flex-1" data-testid="kasir-simpan" disabled={busy} onClick={() => { void submit(); }}>{busy ? 'Menyimpan…' : 'Simpan & Kirim ke Dapur'}</button>
             <button className="btn-ghost" data-testid="kasir-batal" onClick={() => { setSel({}); setReceived(''); setName(''); setTableNo(''); navigate('/admin/pesanan'); }}>Batal</button>
           </div>
         </div>

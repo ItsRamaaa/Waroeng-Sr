@@ -12,17 +12,26 @@ export default function AdminStok() {
   const [editing, setEditing] = useState<StockItem | null>(null);
   const [logId, setLogId] = useState<string | null>(null);
 
-  const save = () => {
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>, msg: string) => {
+    if (busy) return false;
+    setBusy(true);
+    const r = await action();
+    setBusy(false);
+    if (r.ok) toast.success(msg); else toast.error(r.error);
+    return r.ok;
+  };
+
+  const save = async () => {
     if (!editing || !editing.name.trim()) { toast.error('Isi nama bahan.'); return; }
-    upsertStock(editing);
-    toast.success('Bahan tersimpan');
-    setEditing(null);
+    if (await run(() => upsertStock(editing), 'Bahan tersimpan')) setEditing(null);
   };
   const adjust = (s: StockItem) => {
     const change = Number(window.prompt(`Perubahan jumlah ${s.name} (contoh: 5 atau -2):`) ?? '');
     if (!change) return;
-    const r = adjustStock(s.id, change, window.prompt('Alasan (contoh: belanja pasar, terpakai):') ?? '');
-    if (r.ok) toast.success('Stok diperbarui'); else toast.error(r.error);
+    const reason = window.prompt('Alasan (contoh: belanja pasar, terpakai):');
+    if (reason === null) return;
+    void run(() => adjustStock(s.id, change, reason), 'Stok diperbarui');
   };
   const logs = stockLogs.filter((l) => l.stockId === logId);
 
@@ -53,7 +62,7 @@ export default function AdminStok() {
                       <button className="btn-dark btn-sm" data-testid={`btn-sesuaikan-${s.name}`} onClick={() => adjust(s)}>± Sesuaikan</button>
                       <button className="btn-ghost btn-sm" data-testid={`btn-ubah-stok-${s.name}`} onClick={() => setEditing({ ...s })}><Pencil className="w-3.5 h-3.5" /> Ubah</button>
                       <button className="btn-ghost btn-sm" data-testid={`btn-riwayat-${s.name}`} onClick={() => setLogId(logId === s.id ? null : s.id)}><History className="w-3.5 h-3.5" /></button>
-                      <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { deleteStock(s.id); toast.success('Bahan dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { if (window.confirm(`Hapus bahan ${s.name}?`)) void run(() => deleteStock(s.id), 'Bahan dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   </td>
                 </tr>
@@ -85,7 +94,7 @@ export default function AdminStok() {
             </div>
             <div className="flex gap-2 justify-end">
               <button className="btn-ghost" onClick={() => setEditing(null)}>Batal</button>
-              <button className="btn-red" data-testid="btn-bahan-simpan" onClick={save}>Simpan</button>
+              <button className="btn-red" data-testid="btn-bahan-simpan" disabled={busy} onClick={() => { void save(); }}>Simpan</button>
             </div>
           </div>
         </div>

@@ -2,31 +2,29 @@ import { useStore, TYPE_LABEL, wibDateOf, wibToday, type OrderStatus } from '@/l
 import { toast } from 'sonner';
 
 const COLUMNS: { id: OrderStatus; label: string; next?: OrderStatus }[] = [
-  { id: 'menunggu', label: 'Menunggu', next: 'diproses' },
   { id: 'diproses', label: 'Diproses', next: 'selesai' },
   { id: 'selesai', label: 'Selesai' },
 ];
 
 export default function AdminDapur() {
-  const { orders, forwardToKitchen, completeOrder } = useStore();
-  // Antrean dapur: Menunggu & Diproses untuk hari ini (pre-order tanggal depan belum tampil), dan Selesai hari ini
+  const { orders, completeOrder } = useStore();
+  // Antrean dapur: Diproses (pre-order tanggal depan belum tampil) dan Selesai hari ini.
+  // Pesanan Menunggu tidak dikirim server ke dapur; admin/kasir yang meneruskannya.
   const today = wibToday();
-  const tickets = orders.filter((o) => ((o.status === 'menunggu' || o.status === 'diproses') && (!o.date || o.date <= today))
+  const tickets = orders.filter((o) => (o.status === 'diproses' && (!o.date || o.date <= today))
     || (o.status === 'selesai' && wibDateOf(o.completedAt ?? o.createdAt) === today));
-  const upcoming = orders.filter((o) => o.status === 'menunggu' && o.date && o.date > today).length;
 
   return (
     <div className="space-y-6">
       <div>
         <p className="overline-b">Kanban Dapur</p>
         <h1 className="h-serif text-3xl mt-1">Dapur</h1>
-        {upcoming > 0 && <p className="text-xs text-[#4B6B5B] mt-1" data-testid="dapur-preorder-info">{upcoming} pre-order paket untuk tanggal mendatang akan muncul di antrean pada harinya.</p>}
       </div>
-      <div className="grid md:grid-cols-3 gap-6 items-start">
+      <div className="grid md:grid-cols-2 gap-6 items-start">
         {COLUMNS.map((col) => (
           <div key={col.id} className="bg-white rounded-3xl border border-[#E0EBE4] p-4 space-y-3" data-testid={`dapur-kolom-${col.id}`}>
             <p className="font-bold text-[#14452F] flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${col.id === 'menunggu' ? 'bg-[#D48806]' : col.id === 'diproses' ? 'bg-[#D32F2F] animate-pulse' : 'bg-[#2E7D32]'}`} />
+              <span className={`w-2.5 h-2.5 rounded-full ${col.id === 'diproses' ? 'bg-[#D32F2F] animate-pulse' : 'bg-[#2E7D32]'}`} />
               {col.label} <span className="text-xs font-normal text-[#4B6B5B]">({tickets.filter((t) => t.status === col.id).length})</span>
             </p>
             {tickets.filter((t) => t.status === col.id).map((t) => (
@@ -42,9 +40,9 @@ export default function AdminDapur() {
                   <button
                     className="btn-dark btn-sm w-full"
                     data-testid={`btn-${t.number}-ke-${col.next}`}
-                    onClick={() => { const r = col.next === 'diproses' ? forwardToKitchen(t.id) : completeOrder(t.id); if (!r.ok) { toast.error(r.error); return; } toast.success(`#${`WSR-${t.number}`} → ${col.next === 'diproses' ? 'Diproses' : 'Selesai'}`); }}
+                    onClick={() => { void completeOrder(t.id).then((r) => { if (r.ok) toast.success(`#WSR-${t.number} → Selesai`); else toast.error(r.error); }); }}
                   >
-                    Pindah ke {col.next === 'diproses' ? 'Diproses' : 'Selesai'}
+                    Pindah ke Selesai
                   </button>
                 )}
               </div>

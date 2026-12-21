@@ -6,6 +6,11 @@ export default function AdminReservasi() {
   const { reservations, decideReservation, settings } = useStore();
   const waText = (r: (typeof reservations)[number]) => waLink(r.phone, waKabariReservasi(r, settings.holdMinutes));
 
+  const decide = async (id: string, status: 'dikonfirmasi' | 'ditolak', reason?: string) => {
+    const r = await decideReservation(id, status, reason);
+    if (r.ok) toast.success(`Reservasi ${status}`); else toast.error(r.error);
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -35,8 +40,8 @@ export default function AdminReservasi() {
                     )}
                     {r.status === 'menunggu' && (
                       <div className="flex gap-2">
-                        <button className="btn-green btn-sm" data-testid={`btn-konfirmasi-${r.name}`} onClick={() => { decideReservation(r.id, 'dikonfirmasi'); toast.success('Reservasi dikonfirmasi'); }}>Konfirmasi</button>
-                        <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-tolak-${r.name}`} onClick={() => { decideReservation(r.id, 'ditolak', window.prompt('Alasan penolakan (opsional):') ?? undefined); toast.success('Reservasi ditolak'); }}>Tolak</button>
+                        <button className="btn-green btn-sm" data-testid={`btn-konfirmasi-${r.name}`} onClick={() => { void decide(r.id, 'dikonfirmasi'); }}>Konfirmasi</button>
+                        <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-tolak-${r.name}`} onClick={() => { const t = window.prompt('Alasan penolakan (opsional):'); if (t !== null) void decide(r.id, 'ditolak', t.trim()); }}>Tolak</button>
                       </div>
                     )}
                   </td>

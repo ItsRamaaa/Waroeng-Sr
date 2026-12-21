@@ -10,9 +10,12 @@ export default function AdminPengguna() {
   const { users, upsertUser, deleteUser, session } = useStore();
   const [f, setF] = useState<User | null>(null);
 
-  const save = () => {
-    if (!f) return;
-    const r = upsertUser(f);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!f || busy) return;
+    setBusy(true);
+    const r = await upsertUser(f);
+    setBusy(false);
     if (!r.ok) { toast.error(r.error); return; }
     toast.success('Pengguna tersimpan');
     setF(null);
@@ -33,7 +36,7 @@ export default function AdminPengguna() {
           <div><label className="label-b">Nama</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="input-pengguna-nama" className="input-b" /></div>
           <div><label className="label-b">Username</label><input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} data-testid="input-pengguna-username" className="input-b" /></div>
           <div><label className="label-b">Email</label><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} data-testid="input-pengguna-email" className="input-b" /></div>
-          <div><label className="label-b">Kata Sandi (min. 6)</label><input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} data-testid="input-pengguna-sandi" className="input-b" /></div>
+          <div><label className="label-b">{users.some((u) => u.id === f.id) ? 'Kata Sandi Baru (kosong = tetap)' : 'Kata Sandi (min. 8)'}</label><input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} data-testid="input-pengguna-sandi" className="input-b" /></div>
           <div>
             <label className="label-b">Peran</label>
             <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })} data-testid="input-pengguna-peran" className="input-b">
@@ -45,7 +48,7 @@ export default function AdminPengguna() {
           </label>
           <div className="sm:col-span-2 lg:col-span-3 flex gap-2 justify-end">
             <button className="btn-ghost" onClick={() => setF(null)}>Batal</button>
-            <button className="btn-red" data-testid="btn-pengguna-simpan" onClick={save}>Simpan</button>
+            <button className="btn-red" data-testid="btn-pengguna-simpan" disabled={busy} onClick={() => { void save(); }}>Simpan</button>
           </div>
         </div>
       )}
@@ -66,7 +69,7 @@ export default function AdminPengguna() {
                     <div className="flex gap-2">
                       <button className="btn-ghost btn-sm" onClick={() => setF({ ...u })}><Pencil className="w-3.5 h-3.5" /></button>
                       {u.id !== session?.userId && (
-                        <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { const r = deleteUser(u.id); if (r.ok) toast.success('Pengguna dihapus'); else toast.error(r.error); }}><Trash2 className="w-3.5 h-3.5" /></button>
+                        <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { if (window.confirm(`Hapus pengguna ${u.name}?`)) void deleteUser(u.id).then((r) => { if (r.ok) toast.success('Pengguna dihapus'); else toast.error(r.error); }); }}><Trash2 className="w-3.5 h-3.5" /></button>
                       )}
                     </div>
                   </td>

@@ -1,10 +1,27 @@
+import { useEffect, useRef, useState } from 'react';
+import { apiGet, apiPut } from '@/lib/api';
+import { errorMessage } from '@/lib/customerApi';
 import { useStore, RECTIMES, type RecTime, type RecMode, type RecRules } from '@/lib/store';
 import { toast } from 'sonner';
 
+type Rec = { mode: RecMode; count: number; hide: boolean; rules: RecRules };
+
 export default function AdminRekomendasi() {
-  const { rec, saveRec, menu } = useStore();
+  const { menu } = useStore();
+  const [rec, setRec] = useState<Rec | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const load = () => apiGet<Rec>('/recommendations/rules').then(setRec)
+    .catch((e) => { toast.error(errorMessage(e), { id: 'rec' }); });
+  useEffect(() => { void load(); }, []);
+  if (!rec) return <p className="text-sm text-[#4B6B5B]">Memuat…</p>;
   const { mode: recMode, count: recCount, hide: hideSoldOut, rules: recRules } = rec;
-  const saveRecs = (mode: RecMode, count: number, hide: boolean, rules: RecRules) => saveRec({ mode, count, hide, rules });
+  // Simpan berurutan agar klik cepat tidak saling menimpa.
+  const saveRecs = (mode: RecMode, count: number, hide: boolean, rules: RecRules) => {
+    const next = { mode, count, hide, rules };
+    setRec(next);
+    queue.current = queue.current.then(() => apiPut('/recommendations/rules', next))
+      .catch((e) => { toast.error(errorMessage(e)); return load(); });
+  };
 
   const toggleMenu = (t: RecTime, id: string) => {
     const cur = recRules[t] ?? [];

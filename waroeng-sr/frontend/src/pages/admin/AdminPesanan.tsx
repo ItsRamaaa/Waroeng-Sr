@@ -17,6 +17,7 @@ export default function AdminPesanan() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [fee, setFee] = useState('');
+  const [busy, setBusy] = useState(false);
   const kelola = can('pesanan.kelola');
 
   const query = q.trim().toLowerCase();
@@ -24,8 +25,17 @@ export default function AdminPesanan() {
     .filter((o) => filter === 'semua' || o.status === filter)
     .filter((o) => !query || orderNo(o).toLowerCase().includes(query) || o.name.toLowerCase().includes(query));
 
-  const run = (r: Res, msg: string) => (r.ok ? toast.success(msg) : toast.error(r.error));
-  const ask = (label: string) => window.prompt(label)?.trim() ?? '';
+  const run = async (action: () => Promise<Res>, msg: string) => {
+    if (busy) return;
+    setBusy(true);
+    const r = await action();
+    setBusy(false);
+    if (r.ok) toast.success(msg); else toast.error(r.error);
+  };
+  const ask = (label: string, then: (text: string) => void) => {
+    const text = window.prompt(label);
+    if (text !== null) then(text.trim());
+  };
   const bayar = can('bayar');
   const waLink = (o: Order) => wa(o.phone, waKabariPesanan(o));
 
@@ -88,28 +98,28 @@ export default function AdminPesanan() {
                   {o.status === 'konfirmasi-ongkir' && kelola && (
                     <div className="flex gap-2">
                       <input type="number" min={0} value={fee} onChange={(e) => setFee(e.target.value.replace(/^0+(?=\d)/, ''))} placeholder="Ongkir (Rp)" data-testid={`input-ongkir-${o.number}`} className="input-b" />
-                      <button className="btn-dark btn-sm shrink-0" data-testid={`btn-ongkir-${o.number}`} onClick={() => { run(s.setShippingFee(o.id, Number(fee)), 'Ongkir tersimpan, total diperbarui'); setFee(''); }}>Simpan Ongkir</button>
+                      <button className="btn-dark btn-sm shrink-0" data-testid={`btn-ongkir-${o.number}`} onClick={() => { void run(() => s.setShippingFee(o.id, Number(fee)), 'Ongkir tersimpan, total diperbarui'); setFee(''); }}>Simpan Ongkir</button>
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
                     {o.payStatus === 'verifikasi' && bayar && <>
-                      <button className="btn-green btn-sm" data-testid={`btn-verifikasi-${o.number}`} onClick={() => run(s.verifyPayment(o.id), 'Pembayaran diverifikasi lunas')}>Verifikasi Lunas</button>
-                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-tolak-bukti-${o.number}`} onClick={() => run(s.rejectPayment(o.id, ask('Alasan menolak bukti bayar:')), 'Bukti bayar ditolak')}>Tolak Bukti</button>
+                      <button className="btn-green btn-sm" data-testid={`btn-verifikasi-${o.number}`} disabled={busy} onClick={() => { void run(() => s.verifyPayment(o.id), 'Pembayaran diverifikasi lunas'); }}>Verifikasi Lunas</button>
+                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-tolak-bukti-${o.number}`} disabled={busy} onClick={() => ask('Alasan menolak bukti bayar:', (t) => { void run(() => s.rejectPayment(o.id, t), 'Bukti bayar ditolak'); })}>Tolak Bukti</button>
                     </>}
                     {bayar && (o.payStatus === 'belum' || o.payStatus === 'ditolak') && o.status !== 'dibatalkan' && o.status !== 'konfirmasi-ongkir' && (
-                      <button className="btn-green btn-sm" data-testid={`btn-lunas-${o.number}`} onClick={() => run(s.markPaid(o.id), 'Ditandai lunas')}>Tandai Lunas</button>
+                      <button className="btn-green btn-sm" data-testid={`btn-lunas-${o.number}`} disabled={busy} onClick={() => { void run(() => s.markPaid(o.id), 'Ditandai lunas'); }}>Tandai Lunas</button>
                     )}
                     {kelola && o.status !== 'selesai' && o.status !== 'dibatalkan' && (
-                      <button className="btn-ghost btn-sm" data-testid={`btn-jam-${o.number}`} onClick={() => run(s.setPickupConfirmed(o.id, ask('Jam ambil / tiba yang dikonfirmasi (contoh 12.30):')), 'Jam dikonfirmasi')}>Ubah Jam Ambil</button>
+                      <button className="btn-ghost btn-sm" data-testid={`btn-jam-${o.number}`} disabled={busy} onClick={() => ask('Jam ambil / tiba yang dikonfirmasi (contoh 12.30):', (t) => { void run(() => s.setPickupConfirmed(o.id, t), 'Jam dikonfirmasi'); })}>Ubah Jam Ambil</button>
                     )}
                     {o.status === 'menunggu' && (
-                      <button className="btn-dark btn-sm" data-testid={`btn-dapur-${o.number}`} onClick={() => run(s.forwardToKitchen(o.id), 'Diteruskan ke dapur')}>Teruskan ke Dapur</button>
+                      <button className="btn-dark btn-sm" data-testid={`btn-dapur-${o.number}`} disabled={busy} onClick={() => { void run(() => s.forwardToKitchen(o.id), 'Diteruskan ke dapur'); }}>Teruskan ke Dapur</button>
                     )}
                     {o.status === 'diproses' && (
-                      <button className="btn-red btn-sm" data-testid={`btn-selesai-${o.number}`} onClick={() => run(s.completeOrder(o.id), 'Ditandai selesai')}>Tandai Selesai</button>
+                      <button className="btn-red btn-sm" data-testid={`btn-selesai-${o.number}`} disabled={busy} onClick={() => { void run(() => s.completeOrder(o.id), 'Ditandai selesai'); }}>Tandai Selesai</button>
                     )}
                     {kelola && ['menunggu', 'konfirmasi-ongkir', 'diproses'].includes(o.status) && (
-                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-batal-${o.number}`} onClick={() => run(s.cancelOrder(o.id, ask('Alasan pembatalan (wajib):')), 'Pesanan dibatalkan')}>Batalkan</button>
+                      <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-batal-${o.number}`} disabled={busy} onClick={() => ask('Alasan pembatalan (wajib):', (t) => { void run(() => s.cancelOrder(o.id, t), 'Pesanan dibatalkan'); })}>Batalkan</button>
                     )}
                     {o.phone !== '-' && <a className="btn-ghost btn-sm" href={waLink(o)} target="_blank" rel="noreferrer" data-testid={`btn-wa-${o.number}`}>Kabari via WA</a>}
                   </div>

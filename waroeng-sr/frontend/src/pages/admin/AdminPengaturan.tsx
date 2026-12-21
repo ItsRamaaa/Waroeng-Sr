@@ -1,10 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { apiGet } from '@/lib/api';
 import { useStore, readImage, type Settings } from '@/lib/store';
 import { toast } from 'sonner';
 
 export default function AdminPengaturan() {
-  const { settings, saveSettings, resetAll } = useStore();
-  const [f, setF] = useState<Settings>({ ...settings });
+  const [loaded, setLoaded] = useState<Settings | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    apiGet<Settings>('/settings').then(setLoaded).catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-sm text-[#D32F2F]">Pengaturan gagal dimuat. Muat ulang halaman.</p>;
+  if (!loaded) return <p className="text-sm text-[#4B6B5B]">Memuat…</p>;
+  return <SettingsForm initial={loaded} />;
+}
+
+function SettingsForm({ initial }: { initial: Settings }) {
+  const { saveSettings } = useStore();
+  const [f, setF] = useState<Settings>(initial);
+  const [busy, setBusy] = useState(false);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const onQris = (file: File | null) => {
@@ -12,14 +25,21 @@ export default function AdminPengaturan() {
     readImage(file, 5_000_000, 1200).then((d) => set('qris', d)).catch((e: Error) => toast.error(e.message));
   };
 
-  const save = () => {
+  const save = async () => {
+    if (busy) return;
     const jam = /^([01]\d|2[0-3])[.:][0-5]\d$/;
     if (!jam.test(f.openHour) || !jam.test(f.closeHour)) { toast.error('Format jam harus JJ.MM, contoh 09.00'); return; }
     if (f.openHour.replace(':', '.') >= f.closeHour.replace(':', '.')) { toast.error('Jam buka harus lebih awal dari jam tutup.'); return; }
     if (f.paketQuota < 1 || f.maxGuests < 1 || f.preOrderDays < 1 || f.minDelay < 0 || f.holdMinutes < 0) { toast.error('Angka pengaturan tidak valid.'); return; }
     if (!/^62\d{8,13}$/.test(f.wa)) { toast.error('Nomor WhatsApp harus format 62xxx.'); return; }
-    saveSettings({ ...f, openHour: f.openHour.replace(':', '.'), closeHour: f.closeHour.replace(':', '.') });
-    toast.success('Pengaturan tersimpan');
+    setBusy(true);
+    const r = await saveSettings(f);
+    if (r.ok) {
+      // Ambil alamat QRIS yang baru agar tidak diunggah dua kali.
+      try { setF(await apiGet<Settings>('/settings')); } catch { /* form tetap seperti semula */ }
+      toast.success('Pengaturan tersimpan');
+    } else toast.error(r.error);
+    setBusy(false);
   };
 
   return (
@@ -115,14 +135,7 @@ export default function AdminPengaturan() {
       </div>
 
       <div className="flex gap-3">
-        <button className="btn-red" data-testid="btn-simpan-pengaturan" onClick={save}>Simpan Pengaturan</button>
-        <button
-          className="btn-ghost !text-[#D32F2F]"
-          data-testid="btn-reset-demo"
-          onClick={() => { if (window.confirm('Reset semua data demo (menu, pesanan, reservasi, promo, stok)?')) resetAll(); }}
-        >
-          Reset Data Demo
-        </button>
+        <button className="btn-red" data-testid="btn-simpan-pengaturan" disabled={busy} onClick={() => { void save(); }}>{busy ? 'Menyimpan…' : 'Simpan Pengaturan'}</button>
       </div>
     </div>
   );

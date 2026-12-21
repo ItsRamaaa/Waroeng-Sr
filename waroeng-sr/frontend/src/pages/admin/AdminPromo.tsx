@@ -24,16 +24,24 @@ export default function AdminPromo() {
   const [f, setF] = useState<Promo | null>(null);
   const set = <K extends keyof Promo>(k: K, v: Promo[K]) => setF((p) => (p ? { ...p, [k]: v } : p));
 
-  const save = () => {
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>, msg: string) => {
+    if (busy) return false;
+    setBusy(true);
+    const r = await action();
+    setBusy(false);
+    if (r.ok) toast.success(msg); else toast.error(r.error);
+    return r.ok;
+  };
+
+  const save = async () => {
     if (!f) return;
     if (!f.name.trim() || f.value <= 0) { toast.error('Isi nama dan nilai promo.'); return; }
     if (f.kind === 'persen' && f.value > 100) { toast.error('Persen maksimal 100.'); return; }
     if (f.jamSelesai <= f.jamMulai) { toast.error('Jam selesai harus setelah jam mulai.'); return; }
     if (f.tglMulai && f.tglSelesai && f.tglSelesai < f.tglMulai) { toast.error('Tanggal selesai harus setelah tanggal mulai.'); return; }
     if (f.appliesTo === 'items' && !f.itemIds.length) { toast.error('Pilih minimal satu menu.'); return; }
-    upsertPromo(f);
-    toast.success('Promo tersimpan');
-    setF(null);
+    if (await run(() => upsertPromo(f), 'Promo tersimpan')) setF(null);
   };
 
   return (
@@ -83,7 +91,7 @@ export default function AdminPromo() {
           <p className="text-[11px] text-[#4B6B5B]">Promo tidak berlaku untuk pesanan paket. Bila beberapa promo berlaku, dipakai potongan terbesar.</p>
           <div className="flex gap-2 justify-end">
             <button className="btn-ghost" onClick={() => setF(null)}>Batal</button>
-            <button className="btn-red" data-testid="btn-promo-simpan" onClick={save}>Simpan Promo</button>
+            <button className="btn-red" data-testid="btn-promo-simpan" disabled={busy} onClick={() => { void save(); }}>Simpan Promo</button>
           </div>
         </div>
       )}
@@ -102,9 +110,9 @@ export default function AdminPromo() {
               <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${statusOf(p) === 'Aktif' ? 'bg-[#2E7D32] text-white' : statusOf(p) === 'Terjadwal' ? 'bg-[#D48806] text-white' : 'bg-[#E0EBE4] text-[#4B6B5B]'}`} data-testid={`status-promo-${p.name}`}>{statusOf(p)}</span>
             </div>
             <div className="flex gap-2">
-              <button className="btn-ghost btn-sm" data-testid={`btn-toggle-${p.name}`} onClick={() => { upsertPromo({ ...p, active: !p.active }); toast.success(p.active ? 'Promo dimatikan' : 'Promo diaktifkan'); }}>{p.active ? 'Matikan' : 'Aktifkan'}</button>
+              <button className="btn-ghost btn-sm" data-testid={`btn-toggle-${p.name}`} onClick={() => { void run(() => upsertPromo({ ...p, active: !p.active }), p.active ? 'Promo dimatikan' : 'Promo diaktifkan'); }}>{p.active ? 'Matikan' : 'Aktifkan'}</button>
               <button className="btn-ghost btn-sm" onClick={() => setF({ ...p })}><Pencil className="w-3.5 h-3.5" /> Ubah</button>
-              <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { deletePromo(p.id); toast.success('Promo dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
+              <button className="btn-ghost btn-sm !text-[#D32F2F]" onClick={() => { if (window.confirm(`Hapus promo ${p.name}?`)) void run(() => deletePromo(p.id), 'Promo dihapus'); }}><Trash2 className="w-3.5 h-3.5" /></button>
             </div>
           </div>
         ))}
