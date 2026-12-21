@@ -7,6 +7,7 @@ from . import db as database
 from . import repo
 from .auth import router as auth_router
 from .admin_settings import router as settings_router
+from .reports import router as reports_router
 from .config import settings
 from .catalog_admin import router as catalog_router
 from .orders import router as orders_router
@@ -52,4 +53,5 @@ api.include_router(reservations_router)
 api.include_router(catalog_router)
 api.include_router(users_router)
 api.include_router(settings_router)
+api.include_router(reports_router)
 app.include_router(api)
