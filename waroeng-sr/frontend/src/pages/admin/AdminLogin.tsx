@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, ArrowLeft } from 'lucide-react';
-import { useStore, type Role } from '@/lib/store';
+import { useStore } from '@/lib/store';
 import { toast } from 'sonner';
-
-const QUICK: { u: string; p: string; label: string; role: Role }[] = [
-  { u: 'owner', p: 'owner123', label: 'Masuk sebagai Pemilik', role: 'owner' },
-  { u: 'admin', p: 'admin123', label: 'Masuk sebagai Admin', role: 'admin' },
-  { u: 'kasir', p: 'kasir123', label: 'Masuk sebagai Kasir', role: 'kasir' },
-  { u: 'dapur', p: 'dapur123', label: 'Masuk sebagai Dapur', role: 'dapur' },
-];
 
 export default function AdminLogin() {
   const { login } = useStore();
@@ -17,13 +10,15 @@ export default function AdminLogin() {
   const [u, setU] = useState('');
   const [p, setP] = useState('');
 
-  const doLogin = (user: string, pass: string) => {
-    if (login(user, pass)) {
-      toast.success('Berhasil masuk');
-      navigate('/admin');
-    } else {
-      toast.error('Username atau kata sandi salah');
-    }
+  const [busy, setBusy] = useState(false);
+
+  const doLogin = async () => {
+    setBusy(true);
+    const error = await login(u, p);
+    setBusy(false);
+    if (error) { toast.error(error); return; }
+    toast.success('Berhasil masuk');
+    navigate('/admin');
   };
 
   return (
@@ -51,7 +46,7 @@ export default function AdminLogin() {
           <form
             className="space-y-4"
             data-testid="admin-login-form"
-            onSubmit={(e) => { e.preventDefault(); doLogin(u, p); }}
+            onSubmit={(e) => { e.preventDefault(); void doLogin(); }}
           >
             <div>
               <label className="label-b">Email atau Username</label>
@@ -61,16 +56,8 @@ export default function AdminLogin() {
               <label className="label-b">Kata Sandi</label>
               <input type="password" value={p} onChange={(e) => setP(e.target.value)} placeholder="••••••••" data-testid="login-password" className="input-b" required />
             </div>
-            <button type="submit" className="btn-dark w-full" data-testid="btn-login"><LogIn className="w-4 h-4" /> Masuk</button>
+            <button type="submit" disabled={busy} className="btn-dark w-full" data-testid="btn-login"><LogIn className="w-4 h-4" /> Masuk</button>
           </form>
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold text-[#4B6B5B] uppercase tracking-wider">Akun demo</p>
-            {QUICK.map((q) => (
-              <button key={q.u} data-testid={`quick-login-${q.role}`} onClick={() => doLogin(q.u, q.p)} className="btn-ghost w-full justify-start">
-                {q.label}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </div>

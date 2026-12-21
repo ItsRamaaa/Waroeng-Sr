@@ -21,6 +21,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class LoginIn(BaseModel):
     identifier: str
     password: str
+    client: str = "web"  # the mobile app sends "mobile" to get a token
 
 
 def public_user(u: dict) -> dict:
@@ -58,8 +59,11 @@ async def login(body: LoginIn, request: Request, response: Response):
         COOKIE, token, httponly=True, samesite="lax", secure=settings.cookie_secure,
         max_age=settings.token_hours * 3600, path="/",
     )
-    # Website uses the cookie; the mobile app keeps the token and sends it as "Authorization: Bearer ...".
-    return {"user": public_user(user), "token": token}
+    # The website only gets the httpOnly cookie, which page scripts cannot read.
+    # The mobile app keeps the token and sends it as "Authorization: Bearer ...".
+    if body.client == "mobile":
+        return {"user": public_user(user), "token": token}
+    return {"user": public_user(user)}
 
 
 @router.post("/logout", status_code=204)
