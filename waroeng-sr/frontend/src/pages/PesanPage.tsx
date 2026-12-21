@@ -4,9 +4,10 @@ import CustomerLayout from '@/components/CustomerLayout';
 import { useStore, rp, orderNo } from '@/lib/store';
 import QrisBox from '@/components/QrisBox';
 import { toast } from 'sonner';
+import { createOrder, dataUrlToFile, errorMessage } from '@/lib/customerApi';
 
 export default function PesanPage() {
-  const { cartItems, settings, placeOrder, cartQuote } = useStore();
+  const { cartItems, settings, clearCart, cartQuote } = useStore();
   const navigate = useNavigate();
   const [orderType, setOrderType] = useState<'bawa-pulang' | 'makan-tempat'>(settings.acceptTakeaway || !settings.acceptDinein ? 'bawa-pulang' : 'makan-tempat');
   const [payment, setPayment] = useState<'kasir' | 'qris'>('kasir');
@@ -18,23 +19,35 @@ export default function PesanPage() {
   const [people, setPeople] = useState(2);
   const [tableNo, setTableNo] = useState('');
   const [proof, setProof] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
 
   const { promo, discount, total, subtotal: cartSubtotal } = cartQuote;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (cartItems.length === 0) { toast.error('Keranjang masih kosong.'); return; }
     if (!name.trim() || !phone.trim()) { toast.error('Isi nama dan nomor WhatsApp.'); return; }
     if (payment === 'qris' && !proof) { toast.error('Unggah bukti bayar QRIS terlebih dahulu.'); return; }
-    const r = placeOrder({
-      type: orderType, items: cartItems.map(({ item, qty }) => ({ menuId: item.id, qty })),
-      payment, name, phone, pickupAsap: orderType === 'bawa-pulang' ? asap : false, pickupTime: time,
-      people: orderType === 'makan-tempat' ? Number(people) : undefined, tableNo, note,
-      proof: payment === 'qris' ? proof : undefined,
-    });
-    if (!r.ok) { toast.error(r.error); return; }
-    toast.success(`Pesanan #${orderNo(r.data)} terkirim!`);
-    navigate(`/pesanan-sukses/${r.data.token}`);
+    setBusy(true);
+    try {
+      const file = payment === 'qris' && proof ? await dataUrlToFile(proof) : undefined;
+      const order = await createOrder({
+        type: orderType, payment, name, phone, note,
+        items: cartItems.map(({ item, qty }) => ({ menuId: item.id, qty })),
+        pickupAsap: orderType === 'bawa-pulang' ? asap : false,
+        pickupTime: time || undefined,
+        people: orderType === 'makan-tempat' ? Number(people) : undefined,
+        tableNo: tableNo.trim() || undefined,
+      }, file);
+      clearCart();
+      toast.success(`Pesanan #${orderNo(order)} terkirim!`);
+      navigate(`/pesanan-sukses/${order.token}`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -48,7 +61,7 @@ export default function PesanPage() {
             <Link to="/menu" className="btn-red">Lihat Menu</Link>
           </div>
         ) : (
-          <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+          <form onSubmit={(e) => { void submit(e); }} className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
             {/* Kolom kiri */}
             <div className="lg:col-span-2 card-b space-y-6">
               <div className="space-y-3">
@@ -137,7 +150,7 @@ export default function PesanPage() {
                   <span className="font-black text-lg text-[#14452F]" data-testid="ringkasan-total">{rp(total)}</span>
                 </div>
               </div>
-              <button type="submit" disabled={payment === 'qris' && !proof} className="btn-red w-full disabled:opacity-50 disabled:cursor-not-allowed" data-testid="btn-kirim-pesanan">{payment === 'qris' && !proof ? 'Unggah Bukti Bayar Dulu' : 'Kirim Pesanan'}</button>
+              <button type="submit" disabled={busy || (payment === 'qris' && !proof)} className="btn-red w-full disabled:opacity-50 disabled:cursor-not-allowed" data-testid="btn-kirim-pesanan">{busy ? 'Mengirim…' : payment === 'qris' && !proof ? 'Unggah Bukti Bayar Dulu' : 'Kirim Pesanan'}</button>
               <p className="text-[11px] text-[#4B6B5B] text-center leading-relaxed">Pesanan antar hanya lewat GoFood / GrabFood. Pesanan website untuk diambil atau dinikmati di resto.</p>
             </div>
           </form>

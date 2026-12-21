@@ -4,6 +4,7 @@ import CustomerLayout from '@/components/CustomerLayout';
 import { useStore, rp, orderNo, addDays, wibToday } from '@/lib/store';
 import QrisBox from '@/components/QrisBox';
 import { toast } from 'sonner';
+import { createOrder, dataUrlToFile, errorMessage, type Courier, type OrderPayload } from '@/lib/customerApi';
 
 const UNGGAS = ['Ayam', 'Entok', 'Bebek'];
 const SIZE = [
@@ -13,7 +14,7 @@ const SIZE = [
 const KURIR = ['Go Send', 'Grab Express', 'Shopee'];
 
 export default function PesanPaketPage() {
-  const { placeOrder, settings } = useStore();
+  const { settings } = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = useState<'tempat' | 'hantaran'>('tempat');
 
@@ -27,6 +28,7 @@ export default function PesanPaketPage() {
   const [reserve, setReserve] = useState(false);
   const [pay, setPay] = useState<'kasir' | 'qris'>('kasir');
   const [proof, setProof] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
   const sizeObj = SIZE.find((s) => s.id === size)!;
   const hargaTempat = sizeObj.price.tempat * qty;
   const minDate = addDays(wibToday(), settings.preOrderDays);
@@ -51,31 +53,42 @@ export default function PesanPaketPage() {
   const totalKomposisi = jAyam + jEntok + jBebek;
   const needProof = !proof && (tab === 'tempat' ? pay === 'qris' : !kirim);
 
+  // Harga, deskripsi, dan kuota dihitung server; browser hanya mengirim pilihan pelanggan.
+  const send = async (payload: OrderPayload, proofData?: string) => {
+    setBusy(true);
+    try {
+      const file = proofData ? await dataUrlToFile(proofData) : undefined;
+      const order = await createOrder(payload, file);
+      toast.success(`Pesanan paket #${orderNo(order)} terkirim!`);
+      navigate(`/pesanan-sukses/${order.token}`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!name.trim() || !phone.trim()) { toast.error('Isi nama dan nomor WhatsApp.'); return; }
     if (tab === 'tempat') {
       if (!tDate || !tTime) { toast.error('Isi tanggal dan jam kedatangan.'); return; }
-      const desc = `Paket ${unggas} ${sizeObj.label} ×${qty} (untuk ${qty * 4} orang, termasuk nasi & es teh)`;
-      const r = placeOrder({
-        type: 'paket-tempat', payment: pay, name, phone, note, proof: pay === 'qris' ? proof : undefined,
-        pkg: { desc, price: hargaTempat, units: Number(qty), date: tDate, time: tTime, reserve, people: Number(people) },
-      });
-      if (!r.ok) { toast.error(r.error); return; }
-      toast.success(`Pesanan paket #${orderNo(r.data)} terkirim!`);
-      navigate(`/pesanan-sukses/${r.data.token}`);
+      void send({
+        type: 'paket-tempat', payment: pay, name, phone, note,
+        pkg: { date: tDate, time: tTime, unggas, size: size as 'ons' | 'kg', qty: Number(qty), people: Number(people), reserve },
+      }, pay === 'qris' ? proof : undefined);
     } else {
       if (!hDate || !hTime) { toast.error('Isi tanggal dan jam (pre-order paling lambat H-1).'); return; }
       if (totalKomposisi !== ekor) { toast.error(`Total komposisi (${totalKomposisi}) harus sama dengan jumlah ekor (${ekor}).`); return; }
       if (kirim && !address.trim()) { toast.error('Isi alamat lengkap untuk pengiriman.'); return; }
-      const desc = `Paket Hantaran ${ekor} ekor (${weight === 'ons' ? '7–9 ons' : '1–1,2 kg'}) — ayam ${jAyam}, entok ${jEntok}, bebek ${jBebek}`;
-      const r = placeOrder({
-        type: 'paket-hantaran', payment: 'qris', name, phone, note, proof: kirim ? undefined : proof,
-        pkg: { desc, price: hargaHantaran, units: ekor, date: hDate, time: hTime, courier: kirim ? courier : undefined, address: kirim ? address : undefined },
-      });
-      if (!r.ok) { toast.error(r.error); return; }
-      toast.success(`Pesanan paket #${orderNo(r.data)} terkirim!`);
-      navigate(`/pesanan-sukses/${r.data.token}`);
+      void send({
+        type: 'paket-hantaran', payment: 'qris', name, phone, note,
+        pkg: {
+          date: hDate, time: hTime, size: weight, ekor, ayam: jAyam, entok: jEntok, bebek: jBebek,
+          courier: kirim ? (courier as Courier) : undefined, address: kirim ? address : '',
+        },
+      }, kirim ? undefined : proof);
     }
   };
 
@@ -267,7 +280,7 @@ export default function PesanPaketPage() {
                 </>
               )}
             </div>
-            <button type="submit" disabled={needProof} className="btn-red w-full disabled:opacity-50 disabled:cursor-not-allowed" data-testid="btn-kirim-paket">{needProof ? 'Unggah Bukti Bayar Dulu' : 'Kirim Pesanan'}</button>
+            <button type="submit" disabled={needProof || busy} className="btn-red w-full disabled:opacity-50 disabled:cursor-not-allowed" data-testid="btn-kirim-paket">{busy ? 'Mengirim…' : needProof ? 'Unggah Bukti Bayar Dulu' : 'Kirim Pesanan'}</button>
           </div>
         </form>
       </div>

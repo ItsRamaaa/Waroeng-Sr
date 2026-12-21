@@ -1,21 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, Search } from 'lucide-react';
 import CustomerLayout from '@/components/CustomerLayout';
 import { useStore, rp, orderNo, readImage, TYPE_LABEL, PAY_LABEL, METHOD_LABEL, RES_STATUS_LABEL, type Reservation } from '@/lib/store';
 import { waLink, waTanyaPesanan, waBatalPesanan, waTanyaReservasi } from '@/lib/wa';
 import { toast } from 'sonner';
+import { ApiError } from '@/lib/api';
+import {
+  trackByToken, trackByNumber, uploadProofFile, cancelOrderByCustomer, lookupReservationApi, cancelReservationApi,
+  dataUrlToFile, errorMessage, type TrackedOrder,
+} from '@/lib/customerApi';
 
 // Alur cek status: pesanan (nomor + 4 digit WA / tautan token) dan reservasi (kode + 4 digit WA)
 const STAGES = ['Menunggu', 'Diproses', 'Selesai (siap diambil)'];
 
-function ReservationCard({ r }: { r: Reservation }) {
-  const { cancelReservation, settings } = useStore();
+function ReservationCard({ r, phone, onChange }: { r: Reservation; phone: string; onChange: (r: Reservation) => void }) {
+  const { settings } = useStore();
   const color = r.status === 'dikonfirmasi' ? 'bg-[#2E7D32] text-white' : r.status === 'menunggu' ? 'bg-[#D48806] text-white' : 'bg-[#D32F2F] text-white';
-  const cancel = () => {
+  const cancel = async () => {
     if (!window.confirm(`Batalkan reservasi ${r.code}?`)) return;
-    const res = cancelReservation(r.id);
-    if (res.ok) toast.success('Reservasi dibatalkan'); else toast.error(res.error);
+    try {
+      onChange(await cancelReservationApi(r.code, phone));
+      toast.success('Reservasi dibatalkan');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
   };
   return (
     <div className="card-b space-y-4" data-testid="reservasi-detail">
@@ -38,7 +47,7 @@ function ReservationCard({ r }: { r: Reservation }) {
       <div className="flex flex-wrap gap-2">
         <a href={waLink(settings.wa, waTanyaReservasi(r))} target="_blank" rel="noreferrer" className="btn-green flex-1">Tanya Lewat WhatsApp</a>
         {(r.status === 'menunggu' || r.status === 'dikonfirmasi') && !r.fromPaket && (
-          <button onClick={cancel} className="btn-ghost !text-[#D32F2F]" data-testid="btn-batal-reservasi">Batalkan Reservasi</button>
+          <button onClick={() => { void cancel(); }} className="btn-ghost !text-[#D32F2F]" data-testid="btn-batal-reservasi">Batalkan Reservasi</button>
         )}
       </div>
     </div>
@@ -46,7 +55,7 @@ function ReservationCard({ r }: { r: Reservation }) {
 }
 
 export default function StatusPage() {
-  const { lookupOrder, orderByToken, uploadProof, customerCancel, lookupReservation, settings } = useStore();
+  const { settings } = useStore();
   const { token } = useParams();
   const [sp] = useSearchParams();
   const navigate = useNavigate();
@@ -54,42 +63,68 @@ export default function StatusPage() {
   const [no, setNo] = useState(sp.get('reservasi') ?? '');
   const [phone, setPhone] = useState('');
   const [notFound, setNotFound] = useState(false);
-  const [resId, setResId] = useState<string | null>(null);
-  const { reservations } = useStore();
-  const order = token && tab === 'pesanan' ? orderByToken(token) : null;
-  const resv = resId ? reservations.find((r) => r.id === resId) ?? null : null;
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [resv, setResv] = useState<Reservation | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const switchTab = (t: 'pesanan' | 'reservasi') => { setTab(t); setNo(''); setNotFound(false); setResId(null); if (token) navigate('/status'); };
+  // Muat pesanan dari tautan token, lalu segarkan tiap 30 detik agar status dari kasir/dapur terlihat.
+  useEffect(() => {
+    if (!token || tab !== 'pesanan') { setOrder(null); return; }
+    let alive = true;
+    const load = (first: boolean) => trackByToken(token)
+      .then((o) => { if (alive) { setOrder(o); setNotFound(false); } })
+      .catch(() => { if (alive && first) { setOrder(null); setNotFound(true); } });
+    void load(true);
+    const id = setInterval(() => { void load(false); }, 30000);
+    return () => { alive = false; clearInterval(id); };
+  }, [token, tab]);
 
-  const search = (e: React.FormEvent) => {
+  const switchTab = (t: 'pesanan' | 'reservasi') => { setTab(t); setNo(''); setNotFound(false); setResv(null); setOrder(null); if (token) navigate('/status'); };
+
+  const search = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (tab === 'reservasi') {
-      const r = lookupReservation(no, phone);
-      setNotFound(!r);
-      setResId(r?.id ?? null);
-      return;
+    if (busy) return;
+    setBusy(true);
+    setNotFound(false);
+    try {
+      if (tab === 'reservasi') {
+        setResv(await lookupReservationApi(no, phone));
+      } else {
+        const o = await trackByNumber(no, phone);
+        setOrder(o);
+        navigate(`/status/${o.token}`);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setNotFound(true);
+      else toast.error(errorMessage(err));
+      if (tab === 'reservasi') setResv(null);
+      else { setOrder(null); navigate('/status'); }
+    } finally {
+      setBusy(false);
     }
-    const o = lookupOrder(no, phone);
-    setNotFound(!o);
-    navigate(o ? `/status/${o.token}` : '/status');
   };
 
-  const onProof = (f: File | null) => {
+  const onProof = async (f: File | null) => {
     if (!f || !order) return;
-    readImage(f)
-      .then((data) => {
-        const r = uploadProof(order.id, data);
-        if (r.ok) toast.success('Bukti bayar terkirim, menunggu verifikasi.'); else toast.error(r.error);
-      })
-      .catch((e: Error) => toast.error(e.message));
+    try {
+      const file = await dataUrlToFile(await readImage(f));
+      setOrder(await uploadProofFile(order.id, order.token, file));
+      toast.success('Bukti bayar terkirim, menunggu verifikasi.');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   };
 
-  const cancel = () => {
+  const cancel = async () => {
     if (!order) return;
     const reason = window.prompt('Alasan pembatalan (opsional):');
     if (reason === null) return;
-    const r = customerCancel(order.id, reason);
-    if (r.ok) toast.success('Pesanan dibatalkan'); else toast.error(r.error);
+    try {
+      setOrder(await cancelOrderByCustomer(order.id, order.token, reason));
+      toast.success('Pesanan dibatalkan');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   };
 
   const idx = order ? (order.status === 'selesai' ? 2 : order.status === 'diproses' ? 1 : 0) : -1;
@@ -110,19 +145,19 @@ export default function StatusPage() {
           <button onClick={() => switchTab('reservasi')} className={`pill ${tab === 'reservasi' ? 'pill-on' : 'pill-off'}`} data-testid="tab-status-reservasi">Reservasi Meja</button>
         </div>
 
-        <form onSubmit={search} className="card-b grid sm:grid-cols-[1fr_1fr_auto] gap-3" data-testid="form-cek-status">
+        <form onSubmit={(e) => { void search(e); }} className="card-b grid sm:grid-cols-[1fr_1fr_auto] gap-3" data-testid="form-cek-status">
           <input value={no} onChange={(e) => setNo(e.target.value)} placeholder={tab === 'pesanan' ? 'Nomor pesanan, contoh: 4821' : 'Kode reservasi, contoh: RSV-3157'} data-testid="input-nomor-pesanan" className="input-b" required />
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="4 digit terakhir WhatsApp" inputMode="numeric" maxLength={15} data-testid="input-wa-status" className="input-b" required />
-          <button className="btn-dark" data-testid="btn-cek-status"><Search className="w-4 h-4" /> Cek</button>
+          <button className="btn-dark disabled:opacity-50" disabled={busy} data-testid="btn-cek-status"><Search className="w-4 h-4" /> Cek</button>
         </form>
 
-        {(notFound || (token && tab === 'pesanan' && !order)) && (
+        {notFound && (
           <div className="card-b text-center text-sm text-[#4B6B5B]" data-testid="status-not-found">
             {tab === 'pesanan' ? 'Pesanan' : 'Reservasi'} tidak ditemukan. Periksa nomor dan 4 digit terakhir WhatsApp Anda.
           </div>
         )}
 
-        {tab === 'reservasi' && resv && <ReservationCard r={resv} />}
+        {tab === 'reservasi' && resv && <ReservationCard r={resv} phone={phone} onChange={setResv} />}
 
         {order && (
           <div className="card-b space-y-6" data-testid="status-detail">
@@ -167,21 +202,21 @@ export default function StatusPage() {
               <div className="flex justify-between"><span className="text-[#4B6B5B]">Metode bayar</span><span className="font-bold">{METHOD_LABEL[order.payment]}</span></div>
             </div>
 
-            {order.proof && <div><p className="label-b">Bukti bayar terkirim</p><img src={order.proof} alt="Bukti bayar" className="h-28 rounded-xl border border-[#E0EBE4]" data-testid="status-bukti" /></div>}
+            {order.hasProof && <p className="info-box" data-testid="status-bukti">Bukti bayar sudah terkirim.</p>}
             {order.payStatus === 'ditolak' && <p className="bg-[#FDECEC] text-[#B62525] text-sm rounded-xl p-3">Bukti bayar ditolak: {order.rejectReason}. Silakan unggah ulang.</p>}
             {canUpload && (
               <div className="border border-[#CDE8D8] rounded-2xl p-4 flex flex-col sm:flex-row gap-4" data-testid="status-upload">
                 <img src={settings.qris} alt="QRIS" className="w-32 rounded-xl border border-[#E0EBE4]" />
                 <div className="space-y-2 text-sm">
                   <p>Bayar <b>{rp(order.total)}</b> lewat QRIS, lalu unggah screenshot bukti bayar.</p>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onProof(e.target.files?.[0] ?? null)} data-testid="input-bukti-status" className="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:font-bold file:bg-[#14452F] file:text-white" />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void onProof(e.target.files?.[0] ?? null); }} data-testid="input-bukti-status" className="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:font-bold file:bg-[#14452F] file:text-white" />
                 </div>
               </div>
             )}
             <p className="info-box">Tunjukkan nomor pesanan ke kasir saat mengambil pesanan.</p>
             <div className="flex flex-wrap gap-2">
               <a href={waLink(settings.wa, waTanyaPesanan(order))} target="_blank" rel="noreferrer" className="btn-green flex-1" data-testid="btn-wa-tanya">Tanya Lewat WhatsApp</a>
-              {selfCancel && <button onClick={cancel} className="btn-ghost !text-[#D32F2F]" data-testid="btn-batal-pesanan">Batalkan Pesanan</button>}
+              {selfCancel && <button onClick={() => { void cancel(); }} className="btn-ghost !text-[#D32F2F]" data-testid="btn-batal-pesanan">Batalkan Pesanan</button>}
               {open && !selfCancel && <a href={waLink(settings.wa, waBatalPesanan(order))} target="_blank" rel="noreferrer" className="btn-ghost !text-[#D32F2F]" data-testid="btn-batal-wa">Ajukan Pembatalan (WA)</a>}
             </div>
             {open && <p className="text-[11px] text-[#4B6B5B]">Pembatalan hanya bisa sebelum pesanan diproses dapur. Pesanan yang sudah dibayar dibatalkan lewat WhatsApp untuk pengembalian dana.</p>}

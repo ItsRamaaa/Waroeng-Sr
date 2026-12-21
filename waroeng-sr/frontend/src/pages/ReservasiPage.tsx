@@ -4,24 +4,33 @@ import CustomerLayout from '@/components/CustomerLayout';
 import { waLink, waReservasiTanya } from '@/lib/wa';
 import { useStore, wibToday } from '@/lib/store';
 import { toast } from 'sonner';
+import { createReservation, errorMessage } from '@/lib/customerApi';
 
 export default function ReservasiPage() {
-  const { addReservation, settings } = useStore();
+  const { settings } = useStore();
   const [form, setForm] = useState({ name: '', phone: '', date: '', time: '', people: 2, note: '' });
   const set = (k: string, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
   const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!form.name || !form.phone || !form.date || !form.time) {
       toast.error('Lengkapi nama, WhatsApp, tanggal, dan waktu.');
       return;
     }
-    const r = addReservation({ ...form, people: Number(form.people) });
-    if (!r.ok) { toast.error(r.error); return; }
-    toast.success(`Reservasi ${r.data.code} terkirim!`);
-    setDone(r.data.code);
-    setForm({ name: '', phone: '', date: '', time: '', people: 2, note: '' });
+    setBusy(true);
+    try {
+      const r = await createReservation({ ...form, people: Number(form.people) });
+      toast.success(`Reservasi ${r.code} terkirim!`);
+      setDone(r.code);
+      setForm({ name: '', phone: '', date: '', time: '', people: 2, note: '' });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -40,7 +49,7 @@ export default function ReservasiPage() {
           </div>
         )}
         <div className="grid lg:grid-cols-2 gap-8 items-start">
-          <form onSubmit={submit} className="card-b space-y-4" data-testid="form-reservasi">
+          <form onSubmit={(e) => { void submit(e); }} className="card-b space-y-4" data-testid="form-reservasi">
             <div>
               <label className="label-b">Nama</label>
               <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Nama pemesan" data-testid="input-reservasi-nama" className="input-b" required />
@@ -67,7 +76,7 @@ export default function ReservasiPage() {
               <label className="label-b">Catatan</label>
               <textarea rows={3} value={form.note} onChange={(e) => set('note', e.target.value)} placeholder="Contoh: kursi bayi, area taman" data-testid="input-reservasi-catatan" className="input-b resize-none" />
             </div>
-            <button type="submit" className="btn-red w-full" data-testid="btn-ajukan-reservasi">Ajukan Reservasi</button>
+            <button type="submit" disabled={busy} className="btn-red w-full disabled:opacity-50" data-testid="btn-ajukan-reservasi">{busy ? 'Mengirim…' : 'Ajukan Reservasi'}</button>
             <p className="info-box">Status awal reservasi Anda: <b>Menunggu konfirmasi</b>.</p>
           </form>
           <div className="space-y-4">

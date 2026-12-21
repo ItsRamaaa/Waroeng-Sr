@@ -1,15 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import CustomerLayout from '@/components/CustomerLayout';
 import { waLink as wa, waUmum, waTanyaPesanan } from '@/lib/wa';
 import { useStore, rp, TYPE_LABEL } from '@/lib/store';
+import { trackByToken, type TrackedOrder } from '@/lib/customerApi';
 
 export default function OrderSuccess() {
-  const { orderByToken, settings } = useStore();
+  const { settings } = useStore();
   const navigate = useNavigate();
   const { token = '' } = useParams();
-  const order = orderByToken(token);
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  useEffect(() => {
+    let alive = true;
+    trackByToken(token).then((o) => { if (alive) setOrder(o); }).catch(() => { /* tetap tampilkan WSR-???? */ });
+    return () => { alive = false; };
+  }, [token]);
   const waLink = order ? wa(settings.wa, waTanyaPesanan(order)) : wa(settings.wa, waUmum());
 
   return (

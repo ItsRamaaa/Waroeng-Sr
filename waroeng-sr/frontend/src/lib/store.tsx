@@ -316,7 +316,26 @@ function useStoreValue() {
     const discount = best?.discount ?? 0;
     return { subtotal, discount, promo: best?.promo ?? null, total: subtotal - discount };
   };
-  const cartQuote = quote(cart);
+  // Total keranjang dihitung server (POST /orders/quote). Hitungan lokal hanya dipakai
+  // sementara menunggu jawaban server atau bila server tidak bisa dihubungi.
+  const cartKey = JSON.stringify(cart);
+  const [serverQuote, setServerQuote] = useState<{ key: string; q: Quote } | null>(null);
+  const [quoteTick, setQuoteTick] = useState(0);
+  useEffect(() => {
+    if (!cart.length) return;
+    const id = setInterval(() => setQuoteTick((n) => n + 1), 60000); // jam promo bisa berganti
+    return () => clearInterval(id);
+  }, [cart.length]);
+  useEffect(() => {
+    if (!cart.length) return;
+    let alive = true;
+    const key = JSON.stringify(cart);
+    apiPost<Quote>('/orders/quote', { items: cart })
+      .then((q) => { if (alive) setServerQuote({ key, q }); })
+      .catch(() => { /* pakai hitungan lokal */ });
+    return () => { alive = false; };
+  }, [cart, quoteTick]);
+  const cartQuote: Quote = serverQuote?.key === cartKey ? serverQuote.q : quote(cart);
   const bannerPromos = promos.filter((p) => p.active && (!p.tglSelesai || wibToday() <= p.tglSelesai) && (!p.tglMulai || wibToday() >= p.tglMulai) && (p.quota === null || p.used < p.quota));
 
   // ===== Alur: rekomendasi menu per waktu (dihitung server: GET /recommendations) =====
