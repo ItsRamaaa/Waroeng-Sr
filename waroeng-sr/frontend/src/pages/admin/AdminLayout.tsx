@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, Navigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ShoppingBag, Receipt, UtensilsCrossed, CalendarCheck, BookOpen,
   Percent, Clock, PackageOpen, TrendingUp, Settings, LogOut, Home, Users, type LucideIcon,
@@ -23,10 +23,10 @@ const ALL_NAV: NavItem[] = [
 ];
 
 export default function AdminLayout() {
-  const { session, logout, settings } = useStore();
-  const navigate = useNavigate();
+  const { session, sessionReady, logout, settings } = useStore();
   const location = useLocation();
 
+  if (!sessionReady) return <p className="p-8 text-sm text-[#4B6B5B]">Memuat…</p>;
   if (!session) return <Navigate to="/admin/login" replace />;
   const nav = ALL_NAV.filter((n) => hasPerm(session.role, n.perm));
   // Peran tanpa akses dashboard langsung diarahkan ke menu pertama yang diizinkan
@@ -66,7 +66,7 @@ export default function AdminLayout() {
             <Home className="w-4 h-4" /> Lihat Website
           </Link>
           <button
-            onClick={() => { logout(); navigate('/admin/login'); }}
+            onClick={() => { void logout(); }}
             className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#9BB8A9] hover:bg-white/10 hover:text-white"
             data-testid="btn-logout"
           >
@@ -88,7 +88,7 @@ export default function AdminLayout() {
           <p className="hidden lg:block text-sm text-[#4B6B5B]">{settings.openHour}–{settings.closeHour} WIB · Buka setiap hari</p>
           <div className="flex items-center gap-3 shrink-0">
             <span className="text-xs text-[#4B6B5B] hidden sm:inline" data-testid="admin-user">Masuk sebagai <b className="text-[#14452F]">{session.name}</b> ({ROLE_LABEL[session.role]})</span>
-            <button onClick={() => { logout(); navigate('/admin/login'); }} className="btn-ghost btn-sm lg:hidden">Keluar</button>
+            <button onClick={() => { void logout(); }} className="btn-ghost btn-sm lg:hidden">Keluar</button>
           </div>
         </header>
         <main className="flex-1 p-6 lg:p-8">

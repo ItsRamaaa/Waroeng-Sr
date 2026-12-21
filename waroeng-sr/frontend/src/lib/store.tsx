@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { apiGet, apiPost, ApiError } from './api';
+import { beginSession, endSession } from './session';
 
 // ======================================================================
 // Lapisan data Waroeng SR (sementara memakai localStorage).
@@ -225,6 +227,9 @@ export interface PlaceOrderInput {
 type Result<T = true> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
+type ServerUser = { id: string; name: string; role: Role };
+const toSession = (u: ServerUser) => ({ userId: u.id, role: u.role, name: u.name });
+
 function useStoreValue() {
   const [users, setUsers] = usePersistent<User[]>('users', SEED_USERS);
   const [categories, setCategories] = usePersistent<Category[]>('categories', SEED_CATEGORIES);
@@ -236,7 +241,15 @@ function useStoreValue() {
   const [stock, setStock] = usePersistent<StockItem[]>('stock', SEED_STOCK);
   const [stockLogs, setStockLogs] = usePersistent<StockLog[]>('stocklogs', []);
   const [settings, setSettings] = usePersistent<Settings>('settings', SEED_SETTINGS);
-  const [session, setSession] = usePersistent<{ userId: string; role: Role; name: string } | null>('session', null);
+  // The login lives in an httpOnly cookie, so ask the server who we are.
+  const [session, setSession] = useState<{ userId: string; role: Role; name: string } | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  useEffect(() => {
+    apiGet<{ user: ServerUser }>('/auth/me')
+      .then((r) => setSession(toSession(r.user)))
+      .catch(() => { /* not logged in */ })
+      .finally(() => setSessionReady(true));
+  }, []);
   const [rec, setRec] = usePersistent<{ mode: RecMode; count: number; hide: boolean; rules: RecRules }>('rec', { mode: 'manual', count: 4, hide: true, rules: SEED_RECS });
   const newOrderNo = () => randomNo(new Set(orders.map((o) => o.number)));
   const newResCode = () => 'RSV-' + randomNo(new Set(reservations.map((r) => Number(r.code.replace(/\D/g, '')))));
@@ -566,18 +579,23 @@ function useStoreValue() {
   const saveRec = (r: Partial<typeof rec>) => setRec((prev) => ({ ...prev, ...r }));
 
   // ===== Alur: login panel internal =====
-  const login = (identifier: string, password: string) => {
-    const id = identifier.trim().toLowerCase();
-    const u = users.find((x) => (x.username === id || x.email === id) && x.active);
-    if (!u || u.password !== password) return false;
-    setSession({ userId: u.id, role: u.role, name: u.name });
-    return true;
+  // Returns null on success, otherwise the message to show.
+  const login = async (identifier: string, password: string): Promise<string | null> => {
+    try {
+      const r = await apiPost<{ user: ServerUser }>('/auth/login', { identifier, password });
+      beginSession();
+      setSession(toSession(r.user));
+      return null;
+    } catch (e) {
+      const detail = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : undefined;
+      return typeof detail === 'string' ? detail : 'Server tidak bisa dihubungi.';
+    }
   };
-  const logout = () => setSession(null);
+  const logout = () => endSession('/admin/login');
   const resetAll = () => { ALL_KEYS.forEach((k) => localStorage.removeItem(KEY(k))); window.location.href = '/'; };
 
   return {
-    users, categories, menu, cart, orders, reservations, promos, stock, stockLogs, settings, session, rec,
+    users, categories, menu, cart, orders, reservations, promos, stock, stockLogs, settings, session, sessionReady, rec,
     can, addToCart, setCartQty, clearCart, cartItems, cartCount, cartQuote, quote, bannerPromos, recommend,
     placeOrder, forwardToKitchen, completeOrder, cancelOrder, markPaid, verifyPayment, rejectPayment,
     setShippingFee, setPickupConfirmed, lookupOrder, orderByToken, uploadProof, customerCancel,

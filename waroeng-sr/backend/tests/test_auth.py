@@ -24,14 +24,14 @@ def client(monkeypatch):
     return TestClient(app)
 
 
-def login(c, ident, pw):
-    return c.post("/api/auth/login", json={"identifier": ident, "password": pw})
+def login(c, ident, pw, **extra):
+    return c.post("/api/auth/login", json={"identifier": ident, "password": pw, **extra})
 
 
-def test_login_username_sets_cookie_and_token(client):
+def test_web_login_sets_cookie_without_token(client):
     r = login(client, "owner", PW["owner"])
     assert r.status_code == 200
-    assert r.json()["user"]["role"] == "owner" and r.json()["token"]
+    assert r.json()["user"]["role"] == "owner" and "token" not in r.json()
     assert "httponly" in r.headers["set-cookie"].lower()
 
 
@@ -51,7 +51,7 @@ def test_inactive_user_cannot_login(client):
 
 def test_me_with_cookie_bearer_and_without(client):
     assert client.get("/api/auth/me").status_code == 401
-    token = login(client, "admin", PW["admin"]).json()["token"]
+    token = login(client, "admin", PW["admin"], client="mobile").json()["token"]
     assert client.get("/api/auth/me").json()["user"]["username"] == "admin"  # cookie
     fresh = TestClient(app)
     assert fresh.get("/api/auth/me").status_code == 401
