@@ -215,6 +215,27 @@ function usePersistent<T>(key: string, initial: T) {
   }, [k]);
   return [v, setV] as const;
 }
+// Data publik dari server (Tahap 2): dimuat sekali saat halaman dibuka.
+// Setter tetap ada agar halaman admin lama masih jalan, tetapi perubahannya hanya
+// hidup di memori sampai halaman admin disambungkan ke API (Tahap 5).
+const LOAD_ERROR = 'Data dari server gagal dimuat. Pastikan backend berjalan, lalu muat ulang halaman.';
+function useServerState<T>(path: string, initial: T) {
+  const [v, setV] = useState<T>(initial);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    apiGet<T>(path)
+      .then((d) => { if (alive) setV(d); })
+      .catch(() => { if (alive) toast.error(LOAD_ERROR, { id: 'public-load' }); })
+      .finally(() => { if (alive) setReady(true); });
+    return () => { alive = false; };
+  }, [path]);
+  return [v, setV, ready] as const;
+}
+const NO_CATEGORIES: Category[] = [];
+const NO_MENU: MenuItem[] = [];
+const NO_PROMOS: Promo[] = [];
+
 const ALL_KEYS = ['users', 'categories', 'menu', 'cart', 'orders', 'reservations', 'promos', 'stock', 'stocklogs', 'settings', 'session', 'seq', 'rec'];
 
 // ---------- Masukan pembuatan pesanan ----------
@@ -232,15 +253,15 @@ const toSession = (u: ServerUser) => ({ userId: u.id, role: u.role, name: u.name
 
 function useStoreValue() {
   const [users, setUsers] = usePersistent<User[]>('users', SEED_USERS);
-  const [categories, setCategories] = usePersistent<Category[]>('categories', SEED_CATEGORIES);
-  const [menu, setMenu] = usePersistent<MenuItem[]>('menu', SEED_MENU);
+  const [categories, setCategories, categoriesReady] = useServerState<Category[]>('/categories', NO_CATEGORIES);
+  const [menu, setMenu, menuReady] = useServerState<MenuItem[]>('/menu', NO_MENU);
   const [cart, setCart] = usePersistent<CartItem[]>('cart', []);
   const [orders, setOrders] = usePersistent<Order[]>('orders', []);
   const [reservations, setReservations] = usePersistent<Reservation[]>('reservations', []);
-  const [promos, setPromos] = usePersistent<Promo[]>('promos', SEED_PROMOS);
+  const [promos, setPromos] = useServerState<Promo[]>('/promos', NO_PROMOS);
   const [stock, setStock] = usePersistent<StockItem[]>('stock', SEED_STOCK);
   const [stockLogs, setStockLogs] = usePersistent<StockLog[]>('stocklogs', []);
-  const [settings, setSettings] = usePersistent<Settings>('settings', SEED_SETTINGS);
+  const [settings, setSettings, settingsReady] = useServerState<Settings>('/settings', SEED_SETTINGS);
   // The login lives in an httpOnly cookie, so ask the server who we are.
   const [session, setSession] = useState<{ userId: string; role: Role; name: string } | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
@@ -298,24 +319,19 @@ function useStoreValue() {
   const cartQuote = quote(cart);
   const bannerPromos = promos.filter((p) => p.active && (!p.tglSelesai || wibToday() <= p.tglSelesai) && (!p.tglMulai || wibToday() >= p.tglMulai) && (p.quota === null || p.used < p.quota));
 
-  // ===== Alur: rekomendasi menu per waktu =====
-  const recommend = (t: RecTime): MenuItem[] => {
-    const show = (x: MenuItem) => !rec.hide || x.available;
-    let manual = (rec.rules[t] ?? []).map(menuById).filter((x): x is MenuItem => Boolean(x && show(x)));
-    if (!manual.length) manual = menu.filter((x) => x.bestSeller && show(x));
-    const since = Date.now() - 28 * 86400000;
-    const counts: Record<string, number> = {};
-    let total = 0;
-    for (const o of orders) {
-      if (o.status === 'dibatalkan' || new Date(o.createdAt).getTime() < since || slotOfHour(wibHourOf(o.createdAt)) !== t) continue;
-      for (const it of o.items) if (menuById(it.menuId)) { counts[it.menuId] = (counts[it.menuId] ?? 0) + it.qty; total += it.qty; }
-    }
-    const auto = menu.filter((x) => counts[x.id] && show(x)).sort((a, b) => counts[b.id] - counts[a.id]);
-    const list = rec.mode === 'manual' ? manual
-      : rec.mode === 'otomatis' ? (total >= 5 ? auto : manual)
-        : [...manual, ...auto.filter((x) => !manual.includes(x))];
-    return list.slice(0, rec.count);
-  };
+  // ===== Alur: rekomendasi menu per waktu (dihitung server: GET /recommendations) =====
+  const [recServer, setRecServer] = useState<Partial<Record<RecTime, MenuItem[]>>>({});
+  useEffect(() => {
+    let alive = true;
+    RECTIMES.forEach(({ id }) => {
+      apiGet<{ items: MenuItem[] }>(`/recommendations?time=${id}`)
+        .then((r) => { if (alive) setRecServer((prev) => ({ ...prev, [id]: r.items })); })
+        .catch(() => { if (alive) toast.error(LOAD_ERROR, { id: 'public-load' }); });
+    });
+    return () => { alive = false; };
+  }, []);
+  const recommend = (t: RecTime): MenuItem[] => recServer[t] ?? [];
+  const publicReady = menuReady && categoriesReady && settingsReady;
 
   // ===== Alur: membuat pesanan (website & kasir) =====
   const placeOrder = (o: PlaceOrderInput): Result<Order> => {
@@ -595,7 +611,7 @@ function useStoreValue() {
   const resetAll = () => { ALL_KEYS.forEach((k) => localStorage.removeItem(KEY(k))); window.location.href = '/'; };
 
   return {
-    users, categories, menu, cart, orders, reservations, promos, stock, stockLogs, settings, session, sessionReady, rec,
+    users, categories, menu, cart, orders, reservations, promos, stock, stockLogs, settings, session, sessionReady, rec, publicReady,
     can, addToCart, setCartQty, clearCart, cartItems, cartCount, cartQuote, quote, bannerPromos, recommend,
     placeOrder, forwardToKitchen, completeOrder, cancelOrder, markPaid, verifyPayment, rejectPayment,
     setShippingFee, setPickupConfirmed, lookupOrder, orderByToken, uploadProof, customerCancel,
