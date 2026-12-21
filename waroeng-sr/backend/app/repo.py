@@ -141,3 +141,36 @@ async def orders_list(statuses: list[str] | None, limit: int) -> list[dict]:
 async def reject_reservation(res_id: str, reason: str) -> None:
     await _db().reservations.update_one(
         {"_id": res_id, "status": {"$ne": "ditolak"}}, {"$set": {"status": "ditolak", "rejectReason": reason}})
+
+
+# --- master data and reservations (collection name is passed in by our own code only)
+async def find_all(coll: str, sort: str | None = None, limit: int = 2000) -> list[dict]:
+    cur = _db()[coll].find({})
+    if sort:
+        cur = cur.sort(sort, -1)
+    return await cur.to_list(limit)
+
+
+async def get_one(coll: str, doc_id: str):
+    return await _db()[coll].find_one({"_id": doc_id})
+
+
+async def insert_one(coll: str, doc: dict) -> None:
+    await _db()[coll].insert_one(dict(doc))
+
+
+async def update_if(coll: str, doc_id: str, changes: dict, conditions: dict | None = None) -> bool:
+    r = await _db()[coll].update_one({"_id": doc_id, **(conditions or {})}, {"$set": changes})
+    return r.matched_count == 1
+
+
+async def delete_one(coll: str, doc_id: str) -> bool:
+    return (await _db()[coll].delete_one({"_id": doc_id})).deleted_count == 1
+
+
+async def reservation_by_code(code: str):
+    return await _db().reservations.find_one({"code": code})
+
+
+async def rename_menu_category(old: str, new: str) -> None:
+    await _db().menu.update_many({"category": old}, {"$set": {"category": new}})
