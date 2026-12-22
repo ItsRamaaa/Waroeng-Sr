@@ -79,7 +79,7 @@ export default function PesanPaketPage() {
         pkg: { date: tDate, time: tTime, unggas, size: size as 'ons' | 'kg', qty: Number(qty), people: Number(people), reserve },
       }, pay === 'qris' ? proof : undefined);
     } else {
-      if (!hDate || !hTime) { toast.error('Isi tanggal dan jam (pre-order paling lambat H-1).'); return; }
+      if (!hDate || !hTime) { toast.error(`Isi tanggal dan jam (pre-order paling lambat H-${settings.preOrderDays}).`); return; }
       if (totalKomposisi !== ekor) { toast.error(`Total komposisi (${totalKomposisi}) harus sama dengan jumlah ekor (${ekor}).`); return; }
       if (kirim && !address.trim()) { toast.error('Isi alamat lengkap untuk pengiriman.'); return; }
       void send({
@@ -222,7 +222,7 @@ export default function PesanPaketPage() {
                   <h3 className="font-heading font-bold text-xl text-[#14452F]">Waktu & Penerimaan</h3>
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="label-b">Tanggal (pre-order paling lambat H-1)</label>
+                      <label className="label-b">Tanggal (pre-order paling lambat H-{settings.preOrderDays})</label>
                       <input type="date" min={minDate} value={hDate} onChange={(e) => setHDate(e.target.value)} data-testid="input-hantaran-tanggal" className="input-b" />
                     </div>
                     <div>

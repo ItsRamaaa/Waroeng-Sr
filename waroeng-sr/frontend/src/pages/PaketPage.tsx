@@ -22,7 +22,7 @@ export default function PaketPage() {
         <div className="max-w-7xl mx-auto px-4 lg:px-8 py-12">
           <p className="text-[#FFD54F] text-xs font-extrabold uppercase tracking-widest">Paket Panggang & Hantaran</p>
           <h1 className="font-heading font-bold text-4xl mt-1">Panggang Kuali Tradisional</h1>
-          <p className="text-[#C2DDD0] text-sm mt-3 max-w-2xl leading-relaxed">Tanpa santan, minyak, dan pengawet. 100% halal. Menerima pesanan aqiqah, arisan, dan silaturahmi keluarga. Pre-order paling lambat H-1.</p>
+          <p className="text-[#C2DDD0] text-sm mt-3 max-w-2xl leading-relaxed">Tanpa santan, minyak, dan pengawet. 100% halal. Menerima pesanan aqiqah, arisan, dan silaturahmi keluarga. Pre-order paling lambat H-{settings.preOrderDays}.</p>
         </div>
       </section>
 
@@ -70,7 +70,7 @@ export default function PaketPage() {
         <section className="card-b flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-heading font-bold text-2xl text-[#14452F]">Cara Memesan Paket</h3>
-            <p className="text-sm text-[#4B6B5B] mt-1">Pesan lewat website (pre-order H-1) atau tanya dulu lewat WhatsApp.</p>
+            <p className="text-sm text-[#4B6B5B] mt-1">Pesan lewat website (pre-order H-{settings.preOrderDays}) atau tanya dulu lewat WhatsApp.</p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link to="/pesan-paket" className="btn-red" data-testid="btn-pesan-paket-web">Pesan Paket Lewat Website</Link>
