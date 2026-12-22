@@ -22,6 +22,12 @@ export default function PesanPage() {
   const [proof, setProof] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
+  // Pengaturan bisa selesai dimuat setelah halaman tampil: pindah dari pilihan yang dinonaktifkan.
+  useEffect(() => {
+    if (!settings.acceptTakeaway && settings.acceptDinein) setOrderType('makan-tempat');
+    else if (!settings.acceptDinein && settings.acceptTakeaway) setOrderType('bawa-pulang');
+  }, [settings.acceptTakeaway, settings.acceptDinein, orderType]);
+
   const [suggested, setSuggested] = useState<MenuItem[]>([]);
   const cartIds = cartItems.map(({ item }) => item.id).join(',');
   useEffect(() => {

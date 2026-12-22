@@ -142,6 +142,7 @@
   .pill { @apply px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition whitespace-nowrap; }
   .pill-on { @apply bg-[#14452F] text-white shadow-sm; }
   .pill-off { @apply bg-white border border-[#E0EBE4] text-[#4B6B5B] hover:bg-[#F2FBF5]; }
+  .pill:disabled { @apply bg-gray-200 border-gray-200 text-gray-400 shadow-none cursor-not-allowed; }
   .overline-b { @apply text-[#D32F2F] text-xs font-extrabold uppercase tracking-widest; }
   .h-serif { @apply font-heading font-bold text-[#14452F]; }
   .th-b { @apply text-left text-[11px] font-extrabold uppercase tracking-wider text-[#4B6B5B] px-4 py-3; }
