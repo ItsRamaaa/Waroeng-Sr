@@ -1,13 +1,16 @@
 """Staff management of menu, categories, promos and stock."""
 import secrets
 from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import repo
+from . import repo, uploads
 from .auth import require_perm
+from .config import settings
 from .orders import fail, now_iso
 from .serialize import out, out_list
 
@@ -77,6 +80,30 @@ async def save_menu(doc_id: str | None, body: MenuIn) -> dict:
     if not any(c["name"] == body.category for c in await repo.find_all("categories")):
         fail("Kategori tidak ditemukan.")
     return await save("menu", doc_id, data)
+
+
+def photo_folder() -> Path:
+    return Path(settings.upload_dir) / "menu"
+
+
+@router.post("/menu/photo", status_code=201)
+async def upload_menu_photo(file: UploadFile = File(...), user: dict = menu_user):
+    data, ext = await uploads.read_image(file)
+    folder = photo_folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{secrets.token_hex(16)}.{ext}"
+    (folder / name).write_bytes(data)
+    return {"path": f"/api/menu/photo/{name}"}
+
+
+@router.get("/menu/photo/{name}")
+async def menu_photo(name: str):
+    # Public, because customers must see it. Only our own generated names are accepted.
+    stem, _, ext = name.partition(".")
+    path = photo_folder() / name
+    if len(stem) != 32 or not stem.isalnum() or ext not in ("jpg", "png", "webp") or not path.is_file():
+        fail("Gambar tidak ditemukan.", 404)
+    return FileResponse(path)
 
 
 @router.post("/menu", status_code=201)

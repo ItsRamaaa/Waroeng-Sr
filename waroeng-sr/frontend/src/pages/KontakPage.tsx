@@ -1,7 +1,7 @@
 import { MapPin, Clock, Phone, Navigation, ChevronRight } from 'lucide-react';
 import CustomerLayout from '@/components/CustomerLayout';
 import { waLink as wa, waUmum } from '@/lib/wa';
-import { useStore } from '@/lib/store';
+import { useStore, instagramLabel } from '@/lib/store';
 
 export default function KontakPage() {
   const { settings } = useStore();
@@ -46,7 +46,7 @@ export default function KontakPage() {
           <div className="card-b space-y-4">
             <h3 className="font-heading font-bold text-xl text-[#14452F]">Jam & Media Sosial</h3>
             <p className="text-sm text-[#4B6B5B]">Setiap hari {settings.openHour}–{settings.closeHour} WIB</p>
-            <a href={settings.instagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" className="btn-ghost w-full">Instagram @waroengsr</a>
+            <a href={settings.instagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" className="btn-ghost w-full">{instagramLabel(settings.instagram)}</a>
             <div className="space-y-2">
               <p className="text-xs font-bold text-[#4B6B5B]">Pesan antar lewat:</p>
               <a href={settings.gofood} target="_blank" rel="noopener noreferrer" className="card-b !p-4 flex justify-between items-center hover:shadow-md transition">GoFood <ChevronRight className="w-4 h-4 text-[#2E7D32]" /></a>

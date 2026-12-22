@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
-import { useStore, rp, menuPhoto, RECTIMES, type MenuItem, type RecTime } from '@/lib/store';
+import { useStore, rp, menuPhoto, readImage, RECTIMES, type MenuItem, type RecTime } from '@/lib/store';
 import { toast } from 'sonner';
+import { apiPostForm } from '@/lib/api';
+import { dataUrlToFile, errorMessage } from '@/lib/customerApi';
 
 const empty = (): MenuItem => ({ id: Math.random().toString(36).slice(2, 10), name: '', category: '', desc: '', price: 0, bestSeller: false, available: true, recTimes: [] });
 
@@ -21,6 +23,21 @@ export default function AdminMenu() {
     return r.ok;
   };
 
+  const [uploading, setUploading] = useState(false);
+  const pickPhoto = async (f: File | undefined) => {
+    if (!f) return;
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', await dataUrlToFile(await readImage(f), 'menu.jpg'));
+      const { path } = await apiPostForm<{ path: string }>('/menu/photo', form);
+      setEditing((cur) => (cur ? { ...cur, photo: path } : cur));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setUploading(false);
+    }
+  };
   const openForm = (m?: MenuItem) => { setEditing(m ? { ...m } : { ...empty(), category: categories.find((c) => c.active)?.name ?? '' }); setOpen(true); };
   const save = async () => {
     if (!editing) return;
@@ -108,8 +125,9 @@ export default function AdminMenu() {
                 <input type="number" placeholder="0" min={0} value={editing.price || ''} onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })} data-testid="input-menu-harga" className="input-b" />
               </div>
               <div>
-                <label className="label-b">URL Foto (opsional)</label>
-                <input value={editing.photo ?? ''} onChange={(e) => setEditing({ ...editing, photo: e.target.value })} placeholder="/foto/menu/nama-foto.jpg" data-testid="input-menu-foto" className="input-b" />
+                <label className="label-b">Foto (opsional)</label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} data-testid="input-menu-foto" className="input-b" />
+                {uploading && <p className="text-xs text-[#4B6B5B] mt-1">Mengunggah foto…</p>}
               </div>
             </div>
             <div>
@@ -142,7 +160,7 @@ export default function AdminMenu() {
             )}
             <div className="flex gap-2 justify-end pt-2">
               <button className="btn-ghost" data-testid="btn-menu-batal" onClick={() => setOpen(false)}>Batal</button>
-              <button className="btn-red" data-testid="btn-menu-simpan" disabled={busy} onClick={() => { void save(); }}>Simpan</button>
+              <button className="btn-red" data-testid="btn-menu-simpan" disabled={busy || uploading} onClick={() => { void save(); }}>Simpan</button>
             </div>
           </div>
         </div>

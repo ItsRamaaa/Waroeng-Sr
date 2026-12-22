@@ -126,6 +126,11 @@ export const periodNow = () => slotOfHour(wibHour());
 export const rp = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 export const orderNo = (o: Pick<Order, 'number'>) => `WSR-${o.number}`;
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// "https://instagram.com/nama_akun?igsh=..." -> "Instagram @nama_akun"
+export const instagramLabel = (url?: string) => {
+  const user = url?.match(/instagram\.com\/([A-Za-z0-9._]+)/i)?.[1];
+  return user && !['p', 'reel', 'explore', 'stories'].includes(user) ? `Instagram @${user}` : 'Instagram';
+};
 export const menuPhoto = (m: MenuItem) => m.photo || `/foto/menu/${slugify(m.name)}.jpg`;
 export const normalizePhone = (p: string) => {
   let d = p.replace(/\D/g, '');

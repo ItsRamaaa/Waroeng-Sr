@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ShoppingBag, Menu as MenuIcon, X, Minus, Plus, Trash2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { useStore, rp } from '@/lib/store';
+import { useStore, rp, instagramLabel } from '@/lib/store';
 import { waLink as wa, waUmum } from '@/lib/wa';
 import { toast } from 'sonner';
 
@@ -164,7 +164,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           <div className="text-xs text-[#9BB8A9] space-y-2">
             <p className="font-bold text-sm text-white mb-3">Kontak</p>
             <a href={waLink} className="block hover:text-white" data-testid="footer-wa">WhatsApp: {waDisplay}</a>
-            <a href={settings.instagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" className="block hover:text-white">Instagram @waroengsr</a>
+            <a href={settings.instagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" className="block hover:text-white">{instagramLabel(settings.instagram)}</a>
             <a href={settings.gofood} className="block hover:text-white">GoFood</a>
             <a href={settings.grabfood} className="block hover:text-white">GrabFood</a>
           </div>
