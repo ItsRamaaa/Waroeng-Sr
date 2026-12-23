@@ -19,7 +19,7 @@ export default function MenuPage() {
 
   const items = useMemo(() => {
     let list = menu;
-    if (filter === 'Best Seller') list = list.filter((m) => m.bestSeller);
+    if (filter === 'Best Seller') list = list.filter((m) => m.isBestSeller);
     else if (filter !== 'Semua') list = list.filter((m) => m.category === filter);
     const query = q.trim().toLowerCase();
     if (query) list = list.filter((m) => m.name.toLowerCase().includes(query) || m.desc.toLowerCase().includes(query));

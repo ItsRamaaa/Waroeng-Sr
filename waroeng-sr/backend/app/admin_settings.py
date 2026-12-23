@@ -30,6 +30,7 @@ class SettingsIn(BaseModel):
     preOrderDays: int = Field(ge=1, le=60)
     gofood: str = Field(max_length=500, pattern=LINK)
     grabfood: str = Field(max_length=500, pattern=LINK)
+    instagram: str = Field(default="", max_length=500, pattern=LINK)
     openHour: str = Field(pattern=HOUR)
     closeHour: str = Field(pattern=HOUR)
     wa: str = Field(pattern=r"^\d{8,15}$")
@@ -42,7 +43,11 @@ async def current_settings() -> dict:
     doc = await repo.get_one("settings", "main")
     if not doc:
         fail("Pengaturan belum diisi. Jalankan seed.py.", 503)
-    return {k: v for k, v in doc.items() if k != "_id"}
+    data = {k: v for k, v in doc.items() if k != "_id"}
+    if "instagram" not in data:
+        data["instagram"] = ""
+        await repo.update_if("settings", "main", {"instagram": ""})
+    return data
 
 
 @router.put("/settings")
@@ -95,6 +100,7 @@ class RecIn(BaseModel):
     count: int = Field(ge=1, le=8)
     hide: bool
     rules: Rules
+    bestMode: Literal["manual", "otomatis"] = "manual"
 
 
 async def current_rules() -> dict:

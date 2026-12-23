@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import CustomerLayout from '@/components/CustomerLayout';
-import { useStore, rp, orderNo } from '@/lib/store';
+import { useStore, rp, orderNo, type MenuItem } from '@/lib/store';
+import { apiPost } from '@/lib/api';
 import QrisBox from '@/components/QrisBox';
 import { toast } from 'sonner';
 import { createOrder, dataUrlToFile, errorMessage } from '@/lib/customerApi';
 
 export default function PesanPage() {
-  const { cartItems, settings, clearCart, cartQuote } = useStore();
+  const { cartItems, settings, clearCart, cartQuote, addToCart } = useStore();
   const navigate = useNavigate();
   const [orderType, setOrderType] = useState<'bawa-pulang' | 'makan-tempat'>(settings.acceptTakeaway || !settings.acceptDinein ? 'bawa-pulang' : 'makan-tempat');
   const [payment, setPayment] = useState<'kasir' | 'qris'>('kasir');
@@ -20,6 +21,19 @@ export default function PesanPage() {
   const [tableNo, setTableNo] = useState('');
   const [proof, setProof] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+
+  const [suggested, setSuggested] = useState<MenuItem[]>([]);
+  const cartIds = cartItems.map(({ item }) => item.id).join(',');
+  useEffect(() => {
+    let alive = true;
+    setSuggested([]);
+    if (cartIds) {
+      apiPost<{ items: MenuItem[] }>('/recommendations/together', { ids: cartIds.split(',') })
+        .then((r) => { if (alive) setSuggested(r.items); })
+        .catch(() => { /* saran bersifat opsional */ });
+    }
+    return () => { alive = false; };
+  }, [cartIds]);
 
   const { promo, discount, total, subtotal: cartSubtotal } = cartQuote;
 
@@ -150,6 +164,17 @@ export default function PesanPage() {
                   <span className="font-black text-lg text-[#14452F]" data-testid="ringkasan-total">{rp(total)}</span>
                 </div>
               </div>
+              {suggested.length > 0 && (
+                <div className="space-y-2 text-sm" data-testid="saran-bersama">
+                  <p className="font-bold text-[#14452F]">Sering dipesan bersama</p>
+                  {suggested.map((m) => (
+                    <div key={m.id} className="flex justify-between items-center gap-2">
+                      <span className="text-[#4B6B5B]">{m.name} · {rp(m.price)}</span>
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => addToCart(m.id)} aria-label={`Tambah ${m.name}`}>+ Tambah</button>
+                    </div>
+                  ))}
+                </div>
+              )}
               <button type="submit" disabled={busy || (payment === 'qris' && !proof)} className="btn-red w-full disabled:opacity-50 disabled:cursor-not-allowed" data-testid="btn-kirim-pesanan">{busy ? 'Mengirim…' : payment === 'qris' && !proof ? 'Unggah Bukti Bayar Dulu' : 'Kirim Pesanan'}</button>
               <p className="text-[11px] text-[#4B6B5B] text-center leading-relaxed">Pesanan antar hanya lewat GoFood / GrabFood. Pesanan website untuk diambil atau dinikmati di resto.</p>
             </div>

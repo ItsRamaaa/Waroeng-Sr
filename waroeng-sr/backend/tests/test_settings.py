@@ -16,6 +16,16 @@ def test_save_settings(client):
     assert r.json()["qris"] == "/foto/qris/qris.jpeg"  # not changeable here
 
 
+def test_existing_settings_without_instagram_get_safe_default(client):
+    from app import db as database
+    import asyncio
+
+    asyncio.run(database.db.settings.update_one({"_id": "main"}, {"$unset": {"instagram": ""}}))
+    r = client.get("/api/settings")
+    assert r.status_code == 200
+    assert r.json()["instagram"] == ""
+
+
 def test_bad_settings(client):
     login(client, "admin")
     assert client.put("/api/settings", json=body(client, paketQuota=0)).status_code == 422

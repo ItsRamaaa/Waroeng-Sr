@@ -40,14 +40,19 @@ def local(order: dict) -> datetime:
 
 
 async def orders_in(start: date, end: date) -> list[dict]:
-    # orders_since already leaves out cancelled orders.
-    found = [o for o in await repo.orders_since("") if start <= local(o).date() <= end]
+    # Reports consistently include only paid, completed orders.
+    found = [
+        o for o in await repo.orders_since("")
+        if o.get("payStatus") == "lunas"
+        and o.get("status") == "selesai"
+        and start <= local(o).date() <= end
+    ]
     return sorted(found, key=lambda o: o["createdAt"])
 
 
 def summarise(period: str, orders: list[dict], start: date, end: date) -> dict:
-    # Revenue: paid orders only, without the shipping fee.
-    revenue = sum(o["total"] - (o.get("shippingFee") or 0) for o in orders if o["payStatus"] == "lunas")
+    # Revenue: paid, completed orders only, without the shipping fee.
+    revenue = sum(o["total"] - (o.get("shippingFee") or 0) for o in orders)
 
     sold: dict[str, dict] = {}
     for o in orders:

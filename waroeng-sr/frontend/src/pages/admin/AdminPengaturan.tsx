@@ -120,6 +120,10 @@ function SettingsForm({ initial }: { initial: Settings }) {
             <input value={f.grabfood} onChange={(e) => set('grabfood', e.target.value)} data-testid="input-grabfood" className="input-b" />
           </div>
           <div>
+            <label className="label-b">Link Instagram</label>
+            <input value={f.instagram ?? ''} onChange={(e) => set('instagram', e.target.value)} data-testid="input-instagram" className="input-b" />
+          </div>
+          <div>
             <label className="label-b">Jam Buka</label>
             <input value={f.openHour} onChange={(e) => set('openHour', e.target.value)} data-testid="input-jam-buka" className="input-b" />
           </div>

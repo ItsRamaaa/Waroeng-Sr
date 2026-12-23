@@ -32,7 +32,7 @@ def sales(client, monkeypatch):
 
 
 @pytest.mark.parametrize("period,count,revenue", [
-    ("harian", 2, 40000), ("mingguan", 3, 70000), ("bulanan", 4, 75000)])
+    ("harian", 1, 40000), ("mingguan", 2, 70000), ("bulanan", 3, 75000)])
 def test_totals(client, period, count, revenue):
     login(client, "owner")
     r = client.get(f"/api/reports?period={period}").json()

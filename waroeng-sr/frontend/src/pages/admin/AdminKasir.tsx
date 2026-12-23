@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useStore, rp, orderNo, TYPE_LABEL, type Quote } from '@/lib/store';
+import { useStore, rp, orderNo, TYPE_LABEL, type Quote, type Order } from '@/lib/store';
 import { apiPost } from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -39,6 +39,7 @@ function VerifyPanel() {
 export default function AdminKasir() {
   const { menu, createKasirOrder, quote, categories } = useStore();
   const navigate = useNavigate();
+  const [receipt, setReceipt] = useState<Order | null>(null);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('Semua');
   const [type, setType] = useState<'makan-tempat' | 'bawa-pulang'>('makan-tempat');
@@ -89,11 +90,67 @@ export default function AdminKasir() {
     setBusy(false);
     if (!r.ok) { toast.error(r.error); return; }
     toast.success(`Pesanan #WSR-${r.data.number} tersimpan & dikirim ke dapur`);
+    setReceipt(r.data);
     setSel({}); setReceived(''); setTableNo(''); setName('');
   };
 
   return (
     <div className="space-y-6">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #kasir-receipt, #kasir-receipt * { visibility: visible !important; }
+          #kasir-receipt { position: absolute !important; left: 0 !important; top: 0 !important; width: 80mm !important; }
+          #kasir-receipt .no-print { display: none !important; }
+        }
+      `}</style>
+      {receipt && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4">
+          <div className="card-b !p-0 w-full max-w-sm my-4">
+            <div className="p-4 border-b border-[#E0EBE4] flex items-center justify-between no-print">
+              <h2 className="font-bold text-[#14452F]">Pratinjau Struk</h2>
+              <button className="btn-ghost btn-sm" onClick={() => setReceipt(null)}>Tutup</button>
+            </div>
+            <div id="kasir-receipt" className="p-5 bg-white text-black text-xs">
+              <div className="text-center mb-3">
+                <p className="font-bold text-base">Waroeng SR &amp; Tengkleng Djowo Mbah Sum</p>
+                <p>Jl. Raya Baturraden, Rempoah</p>
+                <p>{new Date(receipt.createdAt).toLocaleString('id-ID')}</p>
+                <p className="mt-2 font-bold">#{orderNo(receipt)}</p>
+              </div>
+              <div className="border-t border-dashed border-black pt-2 space-y-1">
+                {receipt.items.map((it) => (
+                  <div key={it.menuId} className="flex justify-between gap-2">
+                    <span>{it.name} x{it.qty}</span>
+                    <span>{rp(it.price * it.qty)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-dashed border-black mt-2 pt-2 space-y-1">
+                <div className="flex justify-between"><span>Subtotal</span><span>{rp(receipt.subtotal)}</span></div>
+                {receipt.discount > 0 && <div className="flex justify-between"><span>Promo</span><span>-{rp(receipt.discount)}</span></div>}
+                <div className="flex justify-between font-bold"><span>Total</span><span>{rp(receipt.total)}</span></div>
+                <div className="flex justify-between"><span>Pembayaran</span><span>{receipt.payment === 'tunai' ? 'Tunai' : 'QRIS'}</span></div>
+                {receipt.payment === 'tunai' && (
+                  <>
+                    <div className="flex justify-between"><span>Uang diterima</span><span>{rp(receipt.cashReceived ?? 0)}</span></div>
+                    <div className="flex justify-between"><span>Kembalian</span><span>{rp(receipt.change ?? 0)}</span></div>
+                  </>
+                )}
+              </div>
+              <div className="text-center mt-4">
+                <p>{receipt.name}</p>
+                {receipt.tableNo && <p>Meja {receipt.tableNo}</p>}
+                <p className="mt-2">Terima kasih</p>
+              </div>
+              <div className="flex gap-2 mt-4 no-print">
+                <button className="btn-dark flex-1" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+                <button className="btn-ghost" onClick={() => setReceipt(null)}>Selesai</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div>
         <p className="overline-b">Pesanan Manual</p>
         <h1 className="h-serif text-3xl mt-1">Kasir</h1>

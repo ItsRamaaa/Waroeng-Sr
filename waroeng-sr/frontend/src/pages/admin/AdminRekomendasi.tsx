@@ -4,10 +4,10 @@ import { errorMessage } from '@/lib/customerApi';
 import { useStore, RECTIMES, type RecTime, type RecMode, type RecRules } from '@/lib/store';
 import { toast } from 'sonner';
 
-type Rec = { mode: RecMode; count: number; hide: boolean; rules: RecRules };
+type Rec = { mode: RecMode; count: number; hide: boolean; rules: RecRules; bestMode?: 'manual' | 'otomatis' };
 
 export default function AdminRekomendasi() {
-  const { menu } = useStore();
+  const { menu, refreshRecs } = useStore();
   const [rec, setRec] = useState<Rec | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const load = () => apiGet<Rec>('/recommendations/rules').then(setRec)
@@ -17,9 +17,18 @@ export default function AdminRekomendasi() {
   const { mode: recMode, count: recCount, hide: hideSoldOut, rules: recRules } = rec;
   // Simpan berurutan agar klik cepat tidak saling menimpa.
   const saveRecs = (mode: RecMode, count: number, hide: boolean, rules: RecRules) => {
-    const next = { mode, count, hide, rules };
+    const next = { ...rec, mode, count, hide, rules };
     setRec(next);
     queue.current = queue.current.then(() => apiPut('/recommendations/rules', next))
+      .then(refreshRecs)
+      .catch((e) => { toast.error(errorMessage(e)); return load(); });
+  };
+
+  const setBestMode = (bestMode: 'manual' | 'otomatis') => {
+    const next = { ...rec, bestMode };
+    setRec(next);
+    queue.current = queue.current.then(() => apiPut('/recommendations/rules', next))
+      .then(refreshRecs).then(() => { toast.success('Mode Best Seller diperbarui'); })
       .catch((e) => { toast.error(errorMessage(e)); return load(); });
   };
 
@@ -67,6 +76,18 @@ export default function AdminRekomendasi() {
             />
             <span>Sembunyikan menu yang habis</span>
           </label>
+          <div className="pt-4 border-t border-[#E0EBE4] space-y-2">
+            <h3 className="font-heading font-bold text-xl text-[#14452F]">Best Seller</h3>
+            {([
+              { id: 'manual', label: 'Manual', desc: 'Sesuai centang di halaman Menu.' },
+              { id: 'otomatis', label: 'Otomatis', desc: '3 menu terlaris 30 hari (lunas, minimal 5 porsi). Jika belum cukup, pakai centang manual.' },
+            ] as const).map((m) => (
+              <label key={m.id} className="flex items-start gap-3 text-sm cursor-pointer">
+                <input type="radio" name="best-mode" checked={(rec.bestMode ?? 'manual') === m.id} onChange={() => setBestMode(m.id)} className="accent-[#14452F] mt-0.5" data-testid={`best-${m.id}`} />
+                <span><b className="text-[#14452F]">{m.label}</b><br /><span className="text-xs text-[#4B6B5B]">{m.desc}</span></span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <div className="lg:col-span-2 space-y-4">

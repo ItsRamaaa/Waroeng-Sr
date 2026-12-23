@@ -10,6 +10,16 @@ export default function QrisBox({ total, proof, onProof }: { total: number; proo
       <div className="flex flex-col sm:flex-row gap-5 items-start">
         <div className="w-40 shrink-0 bg-white rounded-xl shadow-sm border border-[#E0EBE4] p-2">
           <img src={settings.qris} alt="QRIS Tengkleng Djowo Mbah Sum" className="w-full rounded-lg" data-testid="qris-image" />
+          {settings.qris && (
+            <a
+              href={settings.qris}
+              download="QRIS-Waroeng-SR"
+              className="block text-center text-xs font-bold text-[#14452F] underline mt-2"
+              data-testid="download-qris"
+            >
+              Unduh QRIS
+            </a>
+          )}
         </div>
         <div className="space-y-3 text-sm flex-1 w-full min-w-0">
           <div>

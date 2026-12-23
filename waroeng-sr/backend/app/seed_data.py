@@ -68,7 +68,7 @@ STOCK = [
 
 SETTINGS = {
     "_id": "main", "qris": "/foto/qris/qris.jpeg", "acceptTakeaway": True, "acceptDinein": True, "acceptDelivery": True,
-    "minDelay": 30, "paketQuota": 10, "preOrderDays": 1, "gofood": "https://gofood.co.id", "grabfood": "https://food.grab.com",
+    "minDelay": 30, "paketQuota": 10, "preOrderDays": 1, "gofood": "https://gofood.co.id", "grabfood": "https://food.grab.com", "instagram": "https://instagram.com",
     "openHour": "09.00", "closeHour": "20.00", "wa": "6281229201970", "maxGuests": 30, "holdMinutes": 30, "requirePaidQris": True,
 }
 

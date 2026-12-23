@@ -22,7 +22,7 @@ export default function MenuCard({ item, onAdd }: { item: MenuItem; onAdd: () =>
       <PhotoBox src={menuPhoto(item)} alt={item.name} className="h-44">
       </PhotoBox>
       <div className="relative">
-        {item.bestSeller && <span className="badge-red absolute -top-40 left-4">Best Seller</span>}
+        {item.isBestSeller && <span className="badge-red absolute -top-40 left-4">Best Seller</span>}
         {!item.available && <span className="absolute -top-40 right-4 bg-black/70 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">Habis</span>}
       </div>
       <div className="p-5 flex flex-col flex-1">

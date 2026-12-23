@@ -69,6 +69,11 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const waLink = wa(settings.wa, waUmum());
+  const waDisplay = (() => {
+    const digits = settings.wa.replace(/\D/g, '');
+    const local = digits.startsWith('62') ? `0${digits.slice(2)}` : digits;
+    return local.length > 8 ? `${local.slice(0, 4)}-${local.slice(4, 8)}-${local.slice(8)}` : local;
+  })();
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] flex flex-col">
@@ -158,14 +163,14 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           </div>
           <div className="text-xs text-[#9BB8A9] space-y-2">
             <p className="font-bold text-sm text-white mb-3">Kontak</p>
-            <a href={waLink} className="block hover:text-white" data-testid="footer-wa">WhatsApp: 0812-2920-1970</a>
-            <a href="https://instagram.com" className="block hover:text-white">Instagram @waroengsr</a>
+            <a href={waLink} className="block hover:text-white" data-testid="footer-wa">WhatsApp: {waDisplay}</a>
+            <a href={settings.instagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" className="block hover:text-white">Instagram @waroengsr</a>
             <a href={settings.gofood} className="block hover:text-white">GoFood</a>
             <a href={settings.grabfood} className="block hover:text-white">GrabFood</a>
           </div>
         </div>
         <div className="border-t border-white/10 py-4 text-center text-[11px] text-[#9BB8A9]">
-          © 2015–{new Date().getFullYear()} Waroeng SR & Tengkleng Djowo Mbah Sum · <Link to="/admin/login" className="underline" data-testid="footer-admin">Panel Admin</Link>
+          © 2015–{new Date().getFullYear()} Waroeng SR & Tengkleng Djowo Mbah Sum
         </div>
       </footer>
 

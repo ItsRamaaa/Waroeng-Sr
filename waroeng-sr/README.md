@@ -1,55 +1,100 @@
 # Waroeng SR & Tengkleng Djowo Mbah Sum
 
-Website pemesanan dan panel admin resto (Computing Project, bekerja sama dengan mitra).
-React 19 + TypeScript + Vite + Tailwind. **Versi saat ini: data disimpan di localStorage browser**
-(tanpa server). Rencana migrasi ke backend ada di `docs/RENCANA-BACKEND.md`.
+Website restaurant and admin panel for Waroeng SR. The application uses React, TypeScript,
+Vite, FastAPI, and MongoDB.
 
-## Menjalankan di laptop (Windows, untuk presentasi)
-1. Pasang **Node.js versi LTS** dari https://nodejs.org (cukup sekali; minimal versi 20.19).
-2. Ekstrak zip, lalu **klik dua kali `jalankan.bat`**.
-   - Pertama kali: memasang paket (butuh internet, 1–3 menit).
-   - Setelah itu browser terbuka otomatis di http://localhost:3000. Lain kali bisa tanpa internet.
-3. Untuk berhenti: tutup jendela CMD (atau tekan Ctrl+C).
+## Running locally on Windows
 
-Cara manual lewat CMD:
+You need Node.js LTS, Python, MongoDB, and the project dependencies.
 
-    cd frontend
-    npm install
-    npm run dev
+1. Start MongoDB.
+2. Configure `backend/.env`. A local MongoDB configuration normally looks like:
 
-Panel admin: http://localhost:3000/admin/login
+   ```env
+   MONGO_URL=mongodb://127.0.0.1:27017
+   DB_NAME=waroeng_sr_demo
+   JWT_SECRET=replace-with-a-random-secret-at-least-32-characters
+   CORS_ORIGINS=http://localhost:3000
+   UPLOAD_DIR=uploads
+   ```
 
-Tips presentasi: jalankan sekali sebelum hari-H supaya paket sudah terpasang. Buka halaman
-pelanggan dan panel admin di browser yang sama (tab berbeda) agar data saling terlihat.
+3. Install and start the backend:
 
-Build untuk hosting statis (Netlify / Vercel / GitHub Pages dengan SPA fallback):
+   ```powershell
+   cd backend
+   py -m pip install -r requirements.txt
+   py seed.py
+   py -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
+   ```
 
-    npm run build      (hasil di frontend/dist)
+   Keep this backend terminal running.
 
-## Akun panel (/admin/login)
-| Peran   | Username | Kata sandi | Akses |
-|---------|----------|------------|-------|
-| Pemilik | owner    | owner123   | Dashboard statistik, Laporan & histori penjualan, Pengguna |
-| Admin   | admin    | admin123   | Operasional: Pesanan, Reservasi, Menu, Promo, Rekomendasi, Stok, Pengaturan |
-| Kasir   | kasir    | kasir123   | Kasir (pesanan manual + cek bukti QRIS), Pesanan |
-| Dapur   | dapur    | dapur123   | Antrean dapur |
+4. In another terminal, install and start the frontend:
 
-Nomor pesanan (WSR-xxxx) dan kode reservasi (RSV-xxxx) dibuat acak 4 digit (5 digit bila penuh).
-Pelanggan bisa cek status & membatalkan pesanan/reservasi di menu "Lacak" (/status).
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-## Alur demo singkat (untuk presentasi)
-1. Pelanggan: Menu -> Tambah -> Keranjang -> Pesan -> isi data -> Kirim -> catat nomor WSR-xxxx.
-2. Pelanggan: Lacak Pesanan -> nomor + 4 digit WA (bisa unggah bukti QRIS).
-3. Admin (tab lain, browser sama): Pesanan -> Verifikasi / Tandai Lunas -> Teruskan ke Dapur.
-4. Dapur: pindah ke Diproses -> Selesai. Status pelanggan ikut berubah otomatis.
-5. Paket, Reservasi, Kasir manual, Promo, Stok, Laporan (ekspor CSV) bisa dicoba di panel.
-Reset data: Admin > Pengaturan > Reset Data Demo.
+5. Open `http://localhost:3000`. The frontend proxies `/api` requests to the backend at port 8001.
 
-## Struktur penting
-- frontend/src/lib/store.tsx  : data & aturan bisnis (pengganti backend sementara)
-- frontend/src/lib/api.ts     : helper fetch ke /api untuk migrasi backend
-- frontend/src/pages/         : halaman pelanggan
-- frontend/src/pages/admin/   : panel admin, kasir, dapur
-- frontend/public/foto/       : SEMUA foto/gambar (lihat README di dalamnya untuk nama file)
-- docs/SPESIFIKASI-APLIKASI.md: alur & aturan lengkap
-- docs/RENCANA-BACKEND.md     : pemetaan fungsi -> endpoint API untuk migrasi
+`jalankan.bat` starts the frontend only. It does not start MongoDB or the backend.
+
+## Demo accounts
+
+The seed passwords are read from `backend/.env`. In the included demo `.env`, the accounts are:
+
+| Role    | Username | Password |
+| ------- | -------- | -------- |
+| Owner   | owner    | owner123 |
+| Admin   | admin    | admin123 |
+| Cashier | kasir    | kasir123 |
+| Kitchen | dapur    | dapur123 |
+
+If the corresponding `SEED_*_PASSWORD` setting is empty, `seed.py` generates random passwords and prints them once. Panel login: `http://localhost:3000/admin/login`.
+
+## Demo order data
+
+To add presentation/history data to a database whose name ends in `_demo`, configure `DB_NAME`
+to that database and run:
+
+```powershell
+cd backend
+py demo_orders.py
+```
+
+Demo order data is not reset through Admin > Pengaturan; the project currently does not include a
+customer-facing or admin “Reset Data Demo” feature.
+
+## Main routes
+
+Customer:
+
+- `/`
+- `/menu`
+- `/paket`
+- `/pesan`
+- `/pesan-paket`
+- `/status`
+- `/reservasi`
+- `/cerita`
+- `/wisata`
+- `/kontak`
+
+Admin:
+
+- `/admin/login`
+- `/admin`
+- `/admin/{pesanan,kasir,dapur,reservasi,menu,promo,rekomendasi,stok,laporan,pengaturan,pengguna}`
+
+## Important folders
+
+- `frontend/src/pages/` - customer and admin pages
+- `frontend/src/components/` - shared components
+- `frontend/src/lib/store.tsx` - frontend API/store integration
+- `frontend/public/foto/` - logo, menu, restaurant, package, and QRIS images
+- `backend/app/` - FastAPI application
+- `backend/seed.py` - seed database setup
+- `backend/demo_orders.py` - optional demo history loader
+- `docs/SPESIFIKASI-APLIKASI.md` - application specification

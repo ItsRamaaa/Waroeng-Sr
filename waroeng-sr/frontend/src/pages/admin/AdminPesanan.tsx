@@ -16,6 +16,7 @@ export default function AdminPesanan() {
   const [filter, setFilter] = useState<OrderStatus | 'semua'>('semua');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<Order | null>(null);
   const [fee, setFee] = useState('');
   const [busy, setBusy] = useState(false);
   const kelola = can('pesanan.kelola');
@@ -41,6 +42,65 @@ export default function AdminPesanan() {
 
   return (
     <div className="space-y-6">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #pesanan-receipt, #pesanan-receipt * { visibility: visible !important; }
+          #pesanan-receipt { position: absolute !important; left: 0 !important; top: 0 !important; width: 80mm !important; }
+          #pesanan-receipt .no-print { display: none !important; }
+        }
+      `}</style>
+      {receipt && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4">
+          <div className="card-b !p-0 w-full max-w-sm my-4">
+            <div className="p-4 border-b border-[#E0EBE4] flex items-center justify-between no-print">
+              <h2 className="font-bold text-[#14452F]">Pratinjau Struk</h2>
+              <button className="btn-ghost btn-sm" onClick={() => setReceipt(null)}>Tutup</button>
+            </div>
+            <div id="pesanan-receipt" className="p-5 bg-white text-black text-xs">
+              <div className="text-center mb-3">
+                <p className="font-bold text-base">Waroeng SR &amp; Tengkleng Djowo Mbah Sum</p>
+                <p>Jl. Raya Baturraden, Rempoah</p>
+                <p>{new Date(receipt.createdAt).toLocaleString('id-ID')}</p>
+                <p className="mt-2 font-bold">#{orderNo(receipt)}</p>
+              </div>
+              <div className="border-t border-dashed border-black pt-2 space-y-1">
+                {receipt.items.map((it) => (
+                  <div key={it.menuId} className="flex justify-between gap-2">
+                    <span>{it.name} x{it.qty}</span>
+                    <span>{rp(it.price * it.qty)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-dashed border-black mt-2 pt-2 space-y-1">
+                <div className="flex justify-between"><span>Subtotal</span><span>{rp(receipt.subtotal)}</span></div>
+                {receipt.discount > 0 && <div className="flex justify-between"><span>Promo</span><span>-{rp(receipt.discount)}</span></div>}
+                <div className="flex justify-between font-bold"><span>Total</span><span>{rp(receipt.total)}</span></div>
+                <div className="flex justify-between">
+                  <span>Pembayaran</span>
+                  <span>{receipt.source === 'kasir' ? (receipt.payment === 'tunai' ? 'Tunai' : 'QRIS') : 'Bayar di kasir'}</span>
+                </div>
+                {receipt.source === 'kasir' && receipt.payment === 'tunai' && (
+                  <>
+                    <div className="flex justify-between"><span>Uang diterima</span><span>{rp(receipt.cashReceived ?? 0)}</span></div>
+                    <div className="flex justify-between"><span>Kembalian</span><span>{rp(receipt.change ?? 0)}</span></div>
+                  </>
+                )}
+                <div className="flex justify-between"><span>Status</span><span>{PAY_LABEL[receipt.payStatus]}</span></div>
+              </div>
+              <div className="text-center mt-4">
+                <p>{receipt.name}</p>
+                {receipt.tableNo && <p>Meja {receipt.tableNo}</p>}
+                <p className="mt-2">Terima kasih</p>
+              </div>
+              <div className="flex gap-2 mt-4 no-print">
+                <button className="btn-dark flex-1" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+                <button className="btn-ghost" onClick={() => setReceipt(null)}>Selesai</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap justify-between items-end gap-3">
         <div>
           <p className="overline-b">Kelola</p>
@@ -102,6 +162,9 @@ export default function AdminPesanan() {
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
+                    {(o.payment === 'kasir' || o.source === 'kasir') && (
+                      <button className="btn-dark btn-sm" data-testid={`btn-struk-${o.number}`} onClick={() => setReceipt(o)}>Pratinjau Struk</button>
+                    )}
                     {o.payStatus === 'verifikasi' && bayar && <>
                       <button className="btn-green btn-sm" data-testid={`btn-verifikasi-${o.number}`} disabled={busy} onClick={() => { void run(() => s.verifyPayment(o.id), 'Pembayaran diverifikasi lunas'); }}>Verifikasi Lunas</button>
                       <button className="btn-ghost btn-sm !text-[#D32F2F]" data-testid={`btn-tolak-bukti-${o.number}`} disabled={busy} onClick={() => ask('Alasan menolak bukti bayar:', (t) => { void run(() => s.rejectPayment(o.id, t), 'Bukti bayar ditolak'); })}>Tolak Bukti</button>

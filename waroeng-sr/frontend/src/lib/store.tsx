@@ -24,7 +24,7 @@ export interface User { id: string; name: string; username: string; email: strin
 export interface Category { id: string; name: string; active: boolean }
 export interface MenuItem {
   id: string; name: string; category: string; desc: string; price: number;
-  bestSeller: boolean; available: boolean; recTimes: RecTime[]; photo?: string;
+  bestSeller: boolean; isBestSeller?: boolean; salesRank?: number | null; available: boolean; recTimes: RecTime[]; photo?: string;
 }
 export interface Promo {
   id: string; name: string; kind: 'nominal' | 'persen'; value: number; active: boolean;
@@ -52,7 +52,7 @@ export interface StockLog { id: string; stockId: string; change: number; after: 
 export type RecRules = Record<RecTime, string[]>;
 export interface Settings {
   qris: string; acceptTakeaway: boolean; acceptDinein: boolean; acceptDelivery: boolean;
-  minDelay: number; paketQuota: number; preOrderDays: number; gofood: string; grabfood: string;
+  minDelay: number; paketQuota: number; preOrderDays: number; gofood: string; grabfood: string; instagram?: string;
   openHour: string; closeHour: string; wa: string; maxGuests: number; holdMinutes: number; requirePaidQris: boolean;
 }
 export interface CartItem { menuId: string; qty: number }
@@ -147,7 +147,7 @@ export const RES_STATUS_LABEL: Record<Reservation['status'], string> = { menungg
 
 const SEED_SETTINGS: Settings = {
   qris: '/foto/qris/qris.jpeg', acceptTakeaway: true, acceptDinein: true, acceptDelivery: true,
-  minDelay: 30, paketQuota: 10, preOrderDays: 1, gofood: 'https://gofood.co.id', grabfood: 'https://food.grab.com',
+  minDelay: 30, paketQuota: 10, preOrderDays: 1, gofood: 'https://gofood.co.id', grabfood: 'https://food.grab.com', instagram: 'https://instagram.com',
   openHour: '09.00', closeHour: '20.00', wa: '6281229201970', maxGuests: 30, holdMinutes: 30, requirePaidQris: true,
 };
 // ---------- Penyimpanan localStorage (sinkron antar tab) ----------
@@ -310,6 +310,8 @@ function useStoreValue() {
     return () => { alive = false; };
   }, [recVersion]);
   const recommend = (t: RecTime): MenuItem[] => recServer[t] ?? [];
+  // Muat ulang menu (label Best Seller) dan rekomendasi setelah aturan diubah.
+  const refreshRecs = async () => { await reloadMenu(); setRecVersion((n) => n + 1); };
   const publicReady = menuReady && categoriesReady && settingsReady;
 
   // ===== Alur: pesanan & reservasi staf (aturan diperiksa server) =====
@@ -391,7 +393,7 @@ function useStoreValue() {
 
   return {
     users, categories, menu, cart, orders, reservations, promos, stock, stockLogs, settings, session, sessionReady, publicReady,
-    can, addToCart, setCartQty, clearCart, cartItems, cartCount, cartQuote, quote, bannerPromos, recommend,
+    can, addToCart, setCartQty, clearCart, cartItems, cartCount, cartQuote, quote, bannerPromos, recommend, refreshRecs,
     createKasirOrder, forwardToKitchen, completeOrder, cancelOrder, markPaid, verifyPayment, rejectPayment,
     setShippingFee, setPickupConfirmed, decideReservation, upsertMenu, deleteMenu, upsertCategory, upsertPromo, deletePromo,
     upsertStock, adjustStock, deleteStock, upsertUser, deleteUser, saveSettings, login, logout,
